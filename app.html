@@ -167,15 +167,16 @@
   .gifGrande .caja { width: 100%; max-width: 440px; max-height: 100%; overflow: auto; padding: 14px; border-radius: 12px; background: var(--tarjeta); border: 1px solid var(--borde); }
   .gifGrande button.enlace { display: block; width: 100%; padding: 12px 0 2px; }
   /* Chat */
-  .chatBtn { position: fixed; right: max(16px, calc(50vw - 200px)); bottom: 94px; z-index: 11; width: 54px; height: 54px; padding: 0; display: flex; align-items: center; justify-content: center; border: 1px solid rgba(255, 255, 255, .18); border-radius: 50%; background: var(--luz), rgba(74, 163, 255, .55); color: var(--acento-texto); box-shadow: var(--canto); -webkit-backdrop-filter: blur(10px) saturate(170%); backdrop-filter: blur(10px) saturate(170%); cursor: pointer; }
+  .chatBtn { position: fixed; right: max(16px, calc(50vw - 200px)); bottom: 94px; z-index: 11; width: 54px; height: 54px; padding: 0; display: flex; align-items: center; justify-content: center; border: 1px solid rgba(255, 255, 255, .18); border-radius: 50%; box-shadow: var(--canto); cursor: pointer; }
   .chatBtn .ico { width: 28px; height: 28px; stroke: currentColor; }
   .chatBtn[hidden], .chatPanel[hidden], .chatNum[hidden], .chatEtq[hidden], .chatForm[hidden] { display: none; }
   .chatNum { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; background: #d93a34; color: #fff; font-size: 13px; font-weight: 700; line-height: 22px; text-align: center; }
   .chatBtn .chatNum { position: absolute; top: -4px; right: -4px; }
   .descPill { position: fixed; left: max(16px, calc(50vw - 200px)); bottom: 94px; z-index: 11; min-width: 96px; height: 54px; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 0 16px 0 14px; font: inherit; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; border: 1px solid var(--filo); border-radius: 999px; color: var(--texto); cursor: pointer;
-    background: linear-gradient(180deg, rgba(255, 255, 255, .26) 0%, rgba(255, 255, 255, .07) 48%, rgba(255, 255, 255, .02) 52%, rgba(255, 255, 255, .10) 100%), rgba(74, 120, 180, .20);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), inset 0 -1px 0 rgba(255, 255, 255, .14), 0 4px 12px rgba(0, 0, 0, .40); -webkit-backdrop-filter: blur(14px) saturate(170%); backdrop-filter: blur(14px) saturate(170%); }
-  .descPill.corre { border-color: var(--acento); color: var(--acento); } .descPill.listo { background: var(--luz), var(--acento); color: var(--acento-texto); }
+    background: rgba(8, 16, 30, .34); box-shadow: var(--canto); -webkit-backdrop-filter: blur(.4px) saturate(150%); backdrop-filter: blur(.4px) saturate(150%); }   /* la misma transparencia que la barra de abajo (2026-12-29) */
+  .descPill.corre { border-color: var(--acento); color: var(--acento); } .descPill.listo { border-color: rgba(255, 255, 255, .18); }
+  /* En azul (el chat y el cronómetro en 0:00), los dos con la misma transparencia; «.listo» a secas pintaba un borde verde. */
+  .chatBtn, .descPill.listo { background: var(--luz), rgba(74, 163, 255, .68); color: var(--acento-texto); -webkit-backdrop-filter: blur(3px) saturate(170%); backdrop-filter: blur(3px) saturate(170%); }
   .descPill[hidden] { display: none; }
   .descPill .aro { width: 30px; height: 30px; flex: none; fill: none; stroke-width: 3.5; }
   .descPill .aro circle { stroke: #5b6b80; }
