@@ -3107,7 +3107,7 @@ var Evolucion = (function () {
     try { var v = parseInt(localStorage.getItem(descClave(ej)), 10); if (v > 0) return v; } catch (e) { /* sin almacenamiento */ }
     return parseInt(plan, 10) || DESC_SIN_PLAN;
   }
-  /* Sonidos (2026-12-23): «Halfway there» a la mitad, dos golpes a los 10 s y un pitido en cada uno de los últimos 3 s.
+  /* Sonidos (2026-12-23): «Halfway there» a la mitad, dos golpes a los 10 s y un pitido en cada uno de los últimos 3 s y uno más agudo y largo al terminar (2026-12-29).
      Los tonos se generan aquí y la voz es la del propio teléfono (inglés): no se descarga nada. El teléfono exige un toque antes de sonar. */
   var son = { ctx: null, voz: false };
   function sonListo() {
@@ -3134,6 +3134,7 @@ var Evolucion = (function () {
       var v = speechSynthesis.getVoices().filter(function (x) { return /^en[-_]US/i.test(x.lang); })[0]; if (v) u.voice = v;
       speechSynthesis.cancel(); speechSynthesis.speak(u);
     } else if (cual === 'diez') { golpe(0); golpe(.2); }
+    else if (cual === 'fin') tono(0, 2000, .7, 'sine', .9);   // el final: una octava más agudo que los de 3, 2, 1
     else tono(0, 1000, .16, 'sine', .9);
   }
   /** Avisos del descanso: [ms que faltan, sonido]. La mitad se omite si queda encima de los 10 s. */
@@ -3142,6 +3143,7 @@ var Evolucion = (function () {
     if (seg >= 24) a.push([seg * 500, 'mitad']);
     if (seg > 12) a.push([10000, 'diez']);
     [3, 2, 1].forEach(function (n) { if (seg > n) a.push([n * 1000, 'pito']); });
+    a.push([0, 'fin']);
     return a;
   }
   /** Suena lo que toca. Si la pantalla estuvo apagada, lo atrasado más de 0,9 s ya no suena. */
@@ -3229,7 +3231,7 @@ var Evolucion = (function () {
     ]);
     fila.circulo = circulo;
     if (e.cambio) fila.appendChild(h('div', { clase: 'detalle', texto: 'Plan: ' + dato(e.ejercicio) }));
-    if (!soloResumen && !amrapDe(e) && estado.datos && (estado.fecha >= estado.datos.hoy || estado.datos.rol === 'entrenador')) fila.firstChild.appendChild(botonCambio(e, fila));
+    if (!soloResumen && !amrapDe(e) && estado.datos && (estado.datos.rol === 'entrenador' || (!e.extra && estado.fecha >= estado.datos.hoy))) fila.firstChild.appendChild(e.extra ? botonQuitarEj(e) : botonCambio(e, fila));
     // Ejercicio sin carga en el plan: ultima vez y carga sugerida para hoy (descarga: -10 %).
     if (e.ultima && e.sugerida !== undefined && e.sugerida !== null) {
       var kgTxt = function (n) { return String(n).replace('.', ','); };
@@ -3549,6 +3551,54 @@ var Evolucion = (function () {
             if (mio !== n || !r || !r.ok) return;
             pintar(r.lista || [], 'No hay ejercicios con ese nombre.');
           }, function () { /* sin conexion */ });
+        }, 350);
+      });
+    });
+    return b;
+  }
+
+  /* ---------- añadir o quitar un ejercicio (solo entrenador, PortalExtra.gs) ---------- */
+  function botonQuitarEj(e) {
+    var b = h('button', { clase: 'cambiar', type: 'button', texto: '✕', title: 'Quitar ejercicio añadido', 'aria-label': 'Quitar ejercicio añadido' });
+    b.addEventListener('click', function () { cambiarPlan('portalAnadirEjercicio', [estado.fecha, e.ejercicio, true], 'Ejercicio quitado.'); });
+    return b;
+  }
+  function botonAnadirEj() {
+    var GIF_OK = /^https:\/\/lh3\.googleusercontent\.com\/d\/[A-Za-z0-9_-]{25,60}$/;
+    var b = h('button', { clase: 'primario segundo', type: 'button', texto: '+ Añadir ejercicio', 'aria-haspopup': 'dialog' });
+    b.addEventListener('click', function () {
+      var lista = h('div', { clase: 'cambioLista' }), reloj = null, n = 0, cerrar = null;
+      var buscar = h('input', { type: 'text', maxlength: '60', placeholder: 'Buscar ejercicio…', 'aria-label': 'Buscar ejercicio' });
+      var nota = function (t) { vaciar(lista); lista.appendChild(h('div', { clase: 'detalle', texto: t })); };
+      var elegir = function (nombre) { cerrar(); cambiarPlan('portalAnadirEjercicio', [estado.fecha, nombre, false], 'Ejercicio añadido: ' + nombre + '.'); };
+      var pintar = function (res) {
+        if (!res.length) { nota('No hay ejercicios con ese nombre.'); return; }
+        vaciar(lista);
+        res.forEach(function (o) {
+          var op = h('div', { clase: 'opcionCambio' });
+          if (o.gif && GIF_OK.test(o.gif.frente || '')) {
+            var vg = h('button', { clase: 'verGrande', type: 'button', title: 'Ver grande', 'aria-label': 'Ver grande: ' + dato(o.n) },
+              [h('img', { src: o.gif.frente, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }), h('span', { texto: '+', 'aria-hidden': 'true' })]);
+            vg.addEventListener('click', function () { verGifGrande(o, GIF_OK, function () { elegir(o.n); }); });
+            op.appendChild(vg);
+          }
+          var bt = h('button', { clase: 'nombreCambio', type: 'button', texto: dato(o.n) });
+          bt.addEventListener('click', function () { elegir(o.n); });
+          op.appendChild(bt);
+          lista.appendChild(op);
+        });
+      };
+      cerrar = desplegar(b, 'Añadir ejercicio', h('div', { clase: 'cambioPanel' }, [buscar, lista]), 420);
+      nota('Escribe al menos 2 letras (nombre en inglés).');
+      buscar.addEventListener('input', function () {
+        clearTimeout(reloj);
+        var t = buscar.value.trim(), mio = ++n;
+        if (t.length < 2) { nota('Escribe al menos 2 letras (nombre en inglés).'); return; }
+        reloj = setTimeout(function () {
+          llamar('portalBuscarEjercicios', estado.token, estado.ref, estado.fecha, t).then(function (r) {
+            if (mio !== n || !r || !r.ok) return;
+            pintar(r.lista || []);
+          }, function () { nota('Sin conexión.'); });
         }, 350);
       });
     });
@@ -4466,6 +4516,7 @@ var Evolucion = (function () {
       var act = caja.querySelectorAll('.parte.activacion');   // después del último ejercicio de activación
       if (act.length && !futuro()) saltoFresco(d, act[act.length - 1]);
       avance.filas = avance.filas.concat(filasSerie);
+      if (estado.datos.rol === 'entrenador' && d.tipo === 'Individual' && s === sesiones.filter(function (x) { return !/^descanso$/i.test(dato(x.familia).trim()); }).pop()) caja.appendChild(botonAnadirEj());
       if (s.ejercicios.length && !soloMirar() && !futuro()) {
         var bg = h('button', { clase: 'primario', type: 'button', texto: 'Guardar series' });
         bg.addEventListener('click', function () { guardarSeries(filasSerie, bg); });
