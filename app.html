@@ -446,7 +446,7 @@
   .nutAdhFila:first-child { border-top: 0; }
   .nutParam { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0; }
   .nutParam input, .nutParam select { width: 120px; margin: 0; padding: 8px; font: inherit; color: var(--texto); background: var(--fondo); border: 1px solid var(--borde); border-radius: 8px; text-align: center; }
-  .barraAbajo { position: fixed; left: 50vw; bottom: 14px; transform: translateX(-50%); box-sizing: border-box; width: min(calc(100vw - 20px), 420px); display: flex; padding: 6px 12px; border-radius: 999px; background: rgba(8, 16, 30, .34); border: 1px solid var(--filo); box-shadow: var(--canto); -webkit-backdrop-filter: blur(.4px) saturate(150%); backdrop-filter: blur(.4px) saturate(150%); z-index: 92; }   /* sobre los menús y el chat (80 y 90): pasan por detrás; bajo las pantallas completas (93 o más) */
+  .barraAbajo { position: fixed; left: 50vw; bottom: 14px; transform: translateX(-50%); box-sizing: border-box; width: min(calc(100vw - 20px), 420px); display: flex; padding: 6px 12px; border-radius: 999px; background: rgba(8, 16, 30, .34); border: 1px solid var(--filo); box-shadow: var(--canto); z-index: 92; }   /* sobre los menús y el chat (80 y 90): pasan por detrás; bajo las pantallas completas (93 o más) */
   .barraAbajo[hidden], body.escribiendo .barraAbajo { display: none; }   /* escribiendo: el teclado ya ocupa la parte de abajo */
   /* Recargar: redondo como en los navegadores, en la fila del título */
   #pHoy > .tarjeta:first-child { padding-bottom: 14px; }
@@ -459,8 +459,12 @@
   .barraAbajo button { position: relative; isolation: isolate; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 0; border: 0; border-radius: 999px; background: none; color: var(--texto); font-size: 11px; font-weight: 600; }
   .barraAbajo button[hidden] { display: none; }
   .barraAbajo { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }   /* aquí no se desliza la pantalla */
-  .barraAbajo.arrastrando::before { content: ''; position: absolute; left: var(--mx); width: var(--ma); top: 6px; bottom: 6px; z-index: -1; border-radius: 999px; background: rgba(3, 9, 18, .55); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18); transition: left .08s linear; }
-  .barraAbajo.arrastrando button::before { display: none; }
+  .barraAbajo.arrastrando::before, .barraAbajo.siguiendo::before { content: ''; position: absolute; left: var(--mx); width: var(--ma); top: 6px; bottom: 6px; z-index: -1; border-radius: 999px; background: rgba(3, 9, 18, .55); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18); }
+  .barraAbajo.siguiendo::before { transition: left var(--mt) cubic-bezier(.22, .72, .24, 1); }
+  .barraAbajo.arrastrando::before { left: calc(var(--mx) - 8px); width: calc(var(--ma) + 16px); top: -4px; bottom: -4px; background: rgba(255, 255, 255, .13); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .24), inset 0 7px 14px rgba(255, 255, 255, .08), 0 4px 12px rgba(0, 0, 0, .3); }
+  .barraAbajo.arrastrando.suelta::before { transition: left .2s cubic-bezier(.3, 1.25, .5, 1), width .2s; }
+  .barraAbajo button .ico { transition: transform .14s ease-out; } .barraAbajo button.sobre .ico { transform: scale(1.18); }
+  .barraAbajo.arrastrando button::before, .barraAbajo.siguiendo button::before { display: none; }
   .barraAbajo button:disabled { opacity: .4; }
   .barraAbajo button .ico { width: 28px; height: 28px; stroke: currentColor; }
   .ico .lleno { fill: currentColor; } .menu .ico .lleno { fill: var(--acento); }
@@ -2492,6 +2496,7 @@ var Evolucion = (function () {
     var hoy = estado.datos.hoy, nada = function () {};
     // Al abrir a un deportista, el entrenador ve sus días leídos de nuevo.
     if (estado.datos.rol === 'entrenador') Object.keys(cacheDia).forEach(function (k) { if (k.split('|')[0] === ref) delete cacheDia[k]; });
+    pedirSeccion('portalNutricion', ref, '').then(nada, nada);   // tarda: se pide de las primeras, no al final de la cola
     (cacheDia[ref + '|' + hoy] ? Promise.resolve() : pedirDia(ref, hoy)).then(nada, nada)
       .then(function () { precargarResto(ref); });
   }
@@ -6178,7 +6183,6 @@ var Evolucion = (function () {
   /** original: se busca el video sin comprimir. Por eso se piden también fotos: con «image/*» Safari entrega el archivo guardado y con solo videos, uno achicado (WKFileUploadPanel.mm de WebKit). */
   function elegirFoto(alElegir, tipos, original) {
     var i = h('input', { type: 'file', accept: tipos || 'image/*,video/*' });
-    if (original) i.multiple = true;
     i.style.display = 'none'; document.body.appendChild(i);
     i.addEventListener('change', function () { var f = i.files && i.files[0]; if (i.parentNode) i.parentNode.removeChild(i); if (f) alElegir(f); });
     i.click();
@@ -6645,14 +6649,14 @@ var Evolucion = (function () {
     var dx = e.touches[0].clientX - g.x, dy = e.touches[0].clientY - g.y;
     if (!g.eje) {
       if (g.o && g.arriba && dy > Math.abs(dx) && e.cancelable) e.preventDefault();
-      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
-      var lados = Math.abs(dx) > 1.5 * Math.abs(dy), p = lados ? (g.o ? (dx > 0 ? g.o : null) : pantallaIr(dx > 0)) : dy > 1.5 * Math.abs(dx) && g.arriba ? g.o : null;
+      if (Math.abs(dx) < 7 && Math.abs(dy) < 7) return;
+      var lados = Math.abs(dx) > 1.1 * Math.abs(dy), p = lados ? (g.o ? (dx > 0 ? g.o : null) : pantallaIr(dx > 0)) : dy > 1.5 * Math.abs(dx) && g.arriba ? g.o : null;
       if (!p) { gesto = null; return; }
-      g.eje = lados ? 'x' : 'y'; g.el = p.el; g.atras = lados ? p.atras : null; g.b = g.atras || p.b; g.lado = p.lado || 0;
+      g.eje = lados ? 'x' : 'y'; g.base = Math.min(12, Math.abs(lados ? dx : dy)); g.el = p.el; g.atras = lados ? p.atras : null; g.b = g.atras || p.b; g.lado = p.lado || 0;
       if (!g.o) { document.body.classList.add('deslizando'); gestoAsomar(g); }
     }
     if (e.cancelable) e.preventDefault();
-    var d = g.eje === 'y' ? dy : g.lado === 1 ? -dx : dx, dt = e.timeStamp - g.hora;
+    var d = (g.eje === 'y' ? dy : g.lado === 1 ? -dx : dx) - g.base, dt = e.timeStamp - g.hora;
     if (dt > 0) { g.v = .7 * (d - g.ult) / dt + .3 * g.v; g.ult = d; g.hora = e.timeStamp; }   // velocidad del dedo (px/ms)
     g.d = Math.max(0, d); gestoMover(g, g.d + 'px');
   }, { passive: false });
@@ -6668,8 +6672,15 @@ var Evolucion = (function () {
     g.el.style.translate = g.eje === 'x' ? x + ' 0' : '0 ' + cuanto;
     if (g.telon) g.telon.style.translate = g.el.style.translate;
     if (g.lado) g.dest.style.translate = 'calc(' + 100 * g.lado + 'vw + ' + x + ') 0';
+    if (g.lado) barraAcompana(g, Math.min(1, parseFloat(cuanto) / (/vw|vmax/.test(cuanto) ? 100 : window.innerWidth)));
+  }
+  function barraAcompana(g, parte) {
+    var barra = $('barraAbajo'), a = barra.querySelector('button.activa'); if (!a || !g.b) return;
+    barra.style.setProperty('--mx', (a.offsetLeft + (g.b.offsetLeft - a.offsetLeft) * parte) + 'px'); barra.style.setProperty('--ma', a.offsetWidth + 'px');
+    barra.style.setProperty('--mt', g.ms ? g.ms + 'ms' : '0ms'); barra.classList.add('siguiendo');
   }
   function gestoLimpiar(g) {
+    $('barraAbajo').classList.remove('siguiendo');
     [g.el, g.dest].forEach(function (x) { if (x) { ['translate', 'transition', 'visibility'].forEach(function (k) { x.style[k] = ''; }); x.classList.remove('movida', 'asoma'); } });
     if (g.telon) g.telon.remove();
     if (g.dest) { g.dest.style.top = g.dest.style.left = g.dest.style.width = ''; if (g.dest.hasAttribute('data-copia')) g.dest.remove(); }
@@ -6688,6 +6699,7 @@ var Evolucion = (function () {
     // Termina el recorrido frenando de a poco, más rápido mientras más rápido iba el dedo.
     var ancho = g.eje === 'y' ? window.innerHeight : window.innerWidth, falta = listo ? Math.max(0, ancho - g.d) : g.d;
     var ms = Math.round(Math.max(200, Math.min(340, 2.2 * falta / Math.max(Math.abs(g.v), 1.2))));
+    g.ms = ms;
     [g.el, g.dest, g.telon].forEach(function (x) { if (x) x.style.transition = 'translate ' + ms + 'ms cubic-bezier(.22, .72, .24, 1)'; });
     gestoMover(g, !listo ? '0px' : g.dest ? '100vw' : '100vmax');
     setTimeout(function () {
@@ -6699,33 +6711,38 @@ var Evolucion = (function () {
   document.addEventListener('touchend', gestoFin);
   document.addEventListener('touchcancel', function () { gestoFin(true); });
 
-  /* Barra de abajo (2026-12-29): con el dedo puesto, la marca lo sigue y al soltar abre el botón donde quedó (como en WhatsApp). */
+  /* Barra de abajo (2026-12-29): al tocarla sale una lupa que sigue al dedo sin atraso; la sección cambia al soltar (como en Instagram). */
   (function () {
-    var barra = $('barraAbajo'), d = null;
+    var barra = $('barraAbajo'), d = null, reloj = null;
     function botones() { return Array.prototype.filter.call(barra.querySelectorAll('button'), function (b) { return !b.hidden && !b.disabled; }); }
+    function poner(x, ancho) { barra.style.setProperty('--mx', x + 'px'); barra.style.setProperty('--ma', ancho + 'px'); }
+    function marcar(b) { botones().forEach(function (o) { o.classList.toggle('sobre', o === b); }); }
     function seguir() {
       var l = botones(); if (!l.length) return;
       var r = barra.getBoundingClientRect(), ancho = l[0].offsetWidth, x = Math.max(l[0].offsetLeft, Math.min(l[l.length - 1].offsetLeft, d.x - r.left - barra.clientLeft - ancho / 2));
-      barra.style.setProperty('--mx', x + 'px'); barra.style.setProperty('--ma', ancho + 'px'); barra.classList.add('arrastrando');
-      d.a = l.reduce(function (m, b) { return Math.abs(b.offsetLeft - x) < Math.abs(m.offsetLeft - x) ? b : m; });
-      // La sección (y su color) no cambia hasta soltar.
+      poner(x, ancho);
+      d.b = l.reduce(function (m, b) { return Math.abs(b.offsetLeft - x) < Math.abs(m.offsetLeft - x) ? b : m; });
+      marcar(d.b);
     }
-    function fin() { if (!d) return; clearTimeout(d.reloj); d = null; barra.classList.remove('arrastrando'); }
+    function quitar() { clearTimeout(reloj); barra.classList.remove('arrastrando', 'suelta'); marcar(null); }
+    /** La lupa se acomoda sobre el botón y desaparece. */
+    function soltar(b) { d = null; if (!b) { quitar(); return; } barra.classList.add('suelta'); poner(b.offsetLeft, b.offsetWidth); marcar(null); reloj = setTimeout(quitar, 240); }
     barra.addEventListener('touchstart', function (e) {
-      fin(); if (e.touches.length > 1) return;
-      d = { x: e.touches[0].clientX, x0: e.touches[0].clientX, a: null }; d.reloj = setTimeout(seguir, 220);
+      quitar(); d = null; if (e.touches.length > 1) return;
+      var x = e.touches[0].clientX; d = { x: x, x0: x, b: null, movido: false };
+      barra.classList.add('arrastrando', 'suelta'); seguir();   // la primera vez se desliza hasta el dedo
     }, { passive: true });
     barra.addEventListener('touchmove', function (e) {
       if (!d) return; if (e.cancelable) e.preventDefault();
-      d.x = e.touches[0].clientX;
-      if (d.a || Math.abs(d.x - d.x0) > 8) { clearTimeout(d.reloj); seguir(); }
+      d.x = e.touches[0].clientX; if (Math.abs(d.x - d.x0) > 6) d.movido = true;
+      barra.classList.remove('suelta'); seguir();
     }, { passive: false });
     barra.addEventListener('touchend', function (e) {
-      if (!d) return; var b = d.a; fin(); if (!b) return;   // un toque corto sigue como siempre
+      if (!d) return; var b = d.b, movido = d.movido; soltar(b); if (!movido || !b) return;   // un toque corto sigue como siempre
       if (e.cancelable) e.preventDefault();
       if (b.className.indexOf('activa') < 0) b.click();
     });
-    barra.addEventListener('touchcancel', fin);
+    barra.addEventListener('touchcancel', function () { soltar(null); });
   })();
 
   /* ---------- arrastre ----------
