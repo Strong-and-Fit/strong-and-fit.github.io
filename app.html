@@ -298,6 +298,7 @@
   .relleno { height: 100%; background: var(--acento); }
   .escala.dos { grid-template-columns: repeat(2, 1fr); }
   .escala.tres { grid-template-columns: repeat(3, 1fr); }
+  .cicloSint { display: grid; grid-template-columns: 1fr 1fr; column-gap: 12px; } .cicloCuales { margin: 10px 0 0; }
   .escala.siete { grid-template-columns: repeat(7, 1fr); gap: 4px; }
   /* Privacidad (PortalPrivacidad.gs) */
   .politica h3 { font-size: 16px; margin: 20px 0 6px; } .politica p, .politica li { margin: 0 0 8px; line-height: 1.45; } .politica ul { margin: 0 0 8px; padding-left: 20px; }
@@ -1295,6 +1296,19 @@ var Evolucion = (function () {
     ['estGeneral', 'Estrés general', 'cansado, agotado, sobrecargado, exhausto']
   ];
   var CLAVES_SUENO = ['suenoAcostarse', 'suenoLevantarse', 'suenoCalidad'];
+  // Ciclo menstrual (opcional). Texto aprobado (Propuestas/portal_consentimiento.md, punto 10). Si cambia, sube CIC_VERSION en PortalCiclo.gs y aquí.
+  var CICLO_VERSION = 'ciclo-1';
+  var CICLO_SINTOMAS = ['Cólicos', 'Dolor de cabeza', 'Cansancio', 'Ánimo', 'Hinchazón', 'Mal sueño'];
+  var CICLO_TEXTO = [
+    ['Qué guardamos', 'fecha de inicio de tus períodos, tipo de anticonceptivo hormonal si usas, cuánto te molestan hoy los síntomas (0 a 6) y cuáles son.'],
+    ['Para qué', 'ajustar la sesión del día, proponer a tu entrenador mover una semana de descarga o de pausa de la dieta, y avisarle si conviene que consultes a un médico. No reemplaza una consulta médica.'],
+    ['Quién lo ve', 'tú y tu entrenador. Se guarda en tu planilla, en Google, como el resto de tus datos de salud. No aparece en planillas de grupo, chat ni correos.'],
+    ['Es opcional', 'si no aceptas, entrenas igual y no se te pregunta.'],
+    ['Retiro', 'puedes retirarlo cuando quieras desde «Perfil» o por correo. Se deja de preguntar y puedes pedir que borremos lo registrado (las copias de respaldo duran hasta 6 meses).']
+  ];
+  var CICLO_CASILLA = 'Autorizo de forma expresa registrar mi ciclo menstrual y sus síntomas para ajustar mi entrenamiento y alimentación.';
+  function cicloRecordado(ref) { try { return localStorage.getItem('pp_ciclo|' + ref) || ''; } catch (e) { return ''; } }
+  function cicloRecordar(ref, v) { try { if (v) localStorage.setItem('pp_ciclo|' + ref, v); else localStorage.removeItem('pp_ciclo|' + ref); } catch (e) { /* sin almacenamiento */ } }
   /** Respuesta numerica de un valor que viene del servidor o del formulario: '' o null = sin responder (el 0 si cuenta). */
   function numResp(x) { return x === '' || x === null || x === undefined ? undefined : Number(x); }
   function respondida(x) { return typeof x === 'number' && !isNaN(x); }
@@ -1473,6 +1487,8 @@ var Evolucion = (function () {
     chatOlvidar();
     descDetener(); desc.hay = false; $('descPill').hidden = true;
     guardarToken(null); estado.token = null; estado.datos = null; estado.ref = null; estado.planilla = null; estado.detras = null; estado.pendiente = null; fotos = {}; $('filtro').value = '';
+    try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf('pp_ciclo|') === 0) localStorage.removeItem(k); }); } catch (e) { /* sin almacenamiento */ }
+    estado.ciclo = '';
     $('clave').value = ''; vaciar($('accResultado')); $('accResultado').hidden = true;
     pasoLogin('formMenu'); mostrar('pLogin');
   }
@@ -1787,6 +1803,10 @@ var Evolucion = (function () {
       var tk = estado.token, ref = estado.ref; perfilN++;   // lo que se estuviera renovando ya es viejo
       return conCarga('Guardando…', llamar.apply(null, [args[0], tk, ref].concat(args.slice(1)))).then(function (r) {
         if (estado.token !== tk || estado.ref !== ref || !revisar(r)) { window.scrollTo(0, 0); return false; }
+        if (args[0] === 'portalCicloActivar') {   // cambia el cuestionario: los días ya cargados no sirven
+          Object.keys(cacheDia).forEach(function (k) { if (k.indexOf(ref + '|') === 0) delete cacheDia[k]; });
+          cicloRecordar(ref, '');
+        }
         var y = window.scrollY; perfilPintar(r.datos, abierto); window.scrollTo(0, y); if (r.mensaje) aviso(r.mensaje, 'ok');
         if (estado.planilla.tipo === 'Individual') { estado.planilla.saludo = r.datos.alias; ponerSaludo(); }
         return true;
@@ -1823,10 +1843,13 @@ var Evolucion = (function () {
   function perfilCiclo(x, guardar, abierto, ent) {
     var caja = ent ? h('div', { clase: 'grupo' }) : h('details', { clase: 'grupo' }, [h('summary', { texto: 'Seguimiento del ciclo' })]), pon = function (e) { caja.appendChild(e); }, suave = function (t) { pon(h('p', { clase: 'suave', texto: t })); };
     caja.open = !!abierto;
-    if (!x.on && ent) { suave('No lo tiene activo. Lo activa ella en su portal: «Perfil» → «Seguimiento del ciclo».'); return caja; }
+    if (!x.on && ent) { suave('No lo tiene activo. Lo activa ella en su portal: «Perfil» → «Seguimiento del ciclo».' + (x.antes ? ' Debe aceptar de nuevo el aviso.' : '')); return caja; }
     if (!x.on) {
-      suave('Opcional. Anotas cuándo empieza tu período y cómo te sientes. Lo ven solo tú y tu entrenador, para ajustar tu entrenamiento según tus síntomas. Lo apagas cuando quieras.');
-      pon(privBoton('Activar', 'primario', function () { guardar(['portalCicloActivar', true], true); })); return caja;
+      if (x.antes) pon(h('p', { texto: 'Cambió el aviso: para seguir, acéptalo de nuevo. Lo que anotaste sigue en tu planilla.' }));
+      CICLO_TEXTO.forEach(function (t) { pon(h('p', { clase: 'suave' }, [h('strong', { texto: t[0] + ': ' }), t[1]])); });
+      var ok = h('input', { type: 'checkbox', id: 'cicloAutoriza' }), activar = privBoton('Activar', 'primario', function () { if (ok.checked) guardar(['portalCicloActivar', true, CICLO_VERSION], true); });
+      activar.disabled = true; ok.addEventListener('change', function () { activar.disabled = !ok.checked; });
+      pon(h('label', { clase: 'ingAutoriza', 'for': 'cicloAutoriza' }, [ok, h('span', { texto: CICLO_CASILLA })])); pon(activar); return caja;
     }
     var u = x.lista[0];
     if (!u) suave(ent ? 'Todavía no hay períodos anotados.' : 'Anota tu último período para empezar.');
@@ -1845,10 +1868,15 @@ var Evolucion = (function () {
         f.appendChild(h('div', { clase: 'campoMenu' }, [h('span', { texto: s[1] + ' (1 = ' + s[2] + ', 5 = ' + s[3] + ')' }), g]));
       });
       var marca = function (t, si) { var i = h('input', { type: 'checkbox' }); i.checked = !!si; f.appendChild(h('label', { clase: 'ingAutoriza' }, [i, h('span', { texto: t })])); return i; };
-      var falto = marca((ent ? 'Faltó o cambió' : 'Falté o cambié') + ' un entrenamiento por esto', v.falto), ac = marca((ent ? 'Usa' : 'Uso') + ' anticonceptivo hormonal (no se calculan fechas)', x.ac);
+      var falto = marca((ent ? 'Faltó o cambió' : 'Falté o cambié') + ' un entrenamiento por esto', v.falto), anti = null;
+      if (x.antis && x.antis.length) {   // la misma lista de la planilla
+        anti = h('select', {}, (x.anti ? [] : [h('option', { value: '', texto: 'Elegir…' })]).concat(x.antis.map(function (o) { return h('option', { value: o, texto: o }); })));
+        anti.value = x.anti || '';
+        f.appendChild(h('label', { clase: 'campoMenu' }, [h('span', { texto: 'Anticonceptivo hormonal' }), anti]));
+      }
       f.appendChild(nota.caja); f.appendChild(h('button', { type: 'submit', clase: 'primario', texto: 'Guardar' })); f.appendChild(privBoton('Cancelar', 'enlace bloque', function () { vaciar(zona); }));
       f.addEventListener('submit', function (ev) {
-        ev.preventDefault(); val.nuevo = nuevo; val.ini = ini.value; val.dur = dur.i.value.trim(); val.falto = falto.checked; val.ac = ac.checked; val.nota = nota.i.value; guardar(['portalCicloGuardar', val], true);
+        ev.preventDefault(); val.nuevo = nuevo; val.ini = ini.value; val.dur = dur.i.value.trim(); val.falto = falto.checked; val.anti = anti ? anti.value : ''; val.nota = nota.i.value; guardar(['portalCicloGuardar', val], true);
       });
       zona.appendChild(f);
     };
@@ -1867,7 +1895,7 @@ var Evolucion = (function () {
     var pintar = function (r) {
       vaciar(caja); dice.textContent = (r && r.mensaje) || '';
       if (!r || !r.ok) { caja.appendChild(h('p', { texto: (r && r.error) || 'No se pudo cargar.' })); return; }
-      if (!r.datos.ciclo) { caja.appendChild(h('p', { texto: 'No disponible: revisa que en «Editar datos» el sexo sea Mujer u Otro y que su planilla tenga la hoja «Ciclo».' })); return; }
+      if (!r.datos.ciclo) { caja.appendChild(h('p', { texto: 'No disponible: revisa que en «Editar datos» el sexo sea Mujer u Otro, que tenga 18 años o más y que su planilla tenga la hoja «Ciclo».' })); return; }
       caja.appendChild(perfilCiclo(r.datos.ciclo, function (args) {
         var bs = [].slice.call(caja.querySelectorAll('button')), traba = function (si) { bs.forEach(function (b) { b.disabled = si; }); }; traba(true); dice.textContent = 'Guardando…';
         llamar(args[0], estado.token, p.ref, args[1]).then(function (x) { if (x && x.ok) { pintar(x); return; } traba(false); dice.textContent = (x && x.error) || 'No se pudo guardar.'; }, function () { traba(false); dice.textContent = 'Sin conexión. Revisa si se guardó antes de repetirlo.'; });
@@ -3059,7 +3087,7 @@ var Evolucion = (function () {
     // Misma semana: la fila se queda y solo cambia el día marcado; otra semana: se esconde hasta que llegue.
     var dSem = semPintada ? Math.round((Date.parse(fecha) - Date.parse(semPintada.lunes)) / 86400000) : -1;
     if (dSem >= 0 && dSem <= 6) pintarSemana({ dias: semPintada.sd.dias, elegido: dSem }, fecha); else pintarSemana(null);
-    estado.wellnessListo = false; estado.wellness = { comentario: '' }; estado.wellnessFecha = fecha;
+    estado.wellnessListo = false; estado.wellness = { comentario: '' }; estado.wellnessFecha = fecha; estado.ciclo = cicloRecordado(ref);
     pintarWellness(null);
     actualizarBloqueo();
     var pedido;
@@ -4677,16 +4705,21 @@ var Evolucion = (function () {
     pintarExtra(d, cont);
     // Wellness: si ya estaba enviado, se muestra lo enviado. Si no, se conserva lo que la persona ya marco mientras cargaba.
     var yaEnviado = !!(d.wellness && d.wellness.existe);
+    var cicloCambio = (estado.ciclo || '') !== (d.ciclo || '');
+    estado.ciclo = d.ciclo || ''; cicloRecordar(estado.ref, estado.ciclo);
     if (yaEnviado) {
       estado.wellness = {
         comentario: d.wellness.comentario || '', lesion: d.wellness.lesion || '', lesionDonde: d.wellness.lesionDonde || '',
-        suenoAcostarse: d.wellness.suenoAcostarse || '', suenoLevantarse: d.wellness.suenoLevantarse || '', suenoCalidad: numResp(d.wellness.suenoCalidad)
+        suenoAcostarse: d.wellness.suenoAcostarse || '', suenoLevantarse: d.wellness.suenoLevantarse || '', suenoCalidad: numResp(d.wellness.suenoCalidad),
+        cicloPuntos: numResp(d.wellness.cicloPuntos), cicloSintomas: (d.wellness.cicloSintomas || []).slice()
       };
       PREGUNTAS.forEach(function (q) { estado.wellness[q[0]] = numResp(d.wellness[q[0]]); });
       pintarWellness(d.wellness);
     } else if (estado.wellnessFecha !== d.fecha || !estado.wellness) {
       estado.wellness = { comentario: '' };
       pintarWellness(d.wellness);
+    } else if (cicloCambio) {
+      pintarWellness(d.wellness);      // apareció o se quitó la pregunta del ciclo: lo ya marcado se conserva
     }
     estado.wellnessFecha = d.fecha;
     estado.wellnessListo = yaEnviado;
@@ -4706,13 +4739,14 @@ var Evolucion = (function () {
   function pintarWellness(w) {
     var f = $('formWellness'); vaciar(f); wellToco = false;
     // Botones 0 a 6 para una clave del estado; pie con el significado de los extremos.
-    function escala06(clave, etiqueta, izq, der) {
+    function escala06(clave, etiqueta, izq, der, alElegir) {
       var botones = h('div', { clase: 'escala siete', role: 'group', 'aria-label': etiqueta });
       for (var n = 0; n <= 6; n++) (function (n) {
         var b = h('button', { type: 'button', texto: String(n), 'aria-pressed': estado.wellness[clave] === n ? 'true' : 'false' });
         b.addEventListener('click', function () {
           estado.wellness[clave] = n;
           Array.prototype.forEach.call(botones.children, function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+          if (alElegir) alElegir(n);
         });
         botones.appendChild(b);
       })(n);
@@ -4722,6 +4756,23 @@ var Evolucion = (function () {
       if (i === 4) f.appendChild(h('div', { clase: 'avisoAlReves', texto: 'Ahora, al revés: 6 = lo peor' }));
       f.appendChild(h('div', { clase: 'pregunta' }, [h('strong', { texto: q[1] }), h('div', { clase: 'suave', texto: q[2] })].concat(escala06(q[0], q[1], '0 · para nada', '6 · totalmente'))));
     });
+    // Ciclo menstrual: solo si ella lo tiene activo. Las casillas aparecen con 3 o más.
+    if (estado.ciclo === 'activo' && estado.datos.rol !== 'entrenador') {
+      var marcados = estado.wellness.cicloSintomas || (estado.wellness.cicloSintomas = []);
+      var casillas = h('div', { clase: 'cicloSint', role: 'group', 'aria-label': '¿Cuáles? (opcional)' });
+      CICLO_SINTOMAS.forEach(function (s) {
+        var c = h('input', { type: 'checkbox' }); c.checked = marcados.indexOf(s) >= 0;
+        c.addEventListener('change', function () {
+          var i = marcados.indexOf(s);
+          if (c.checked && i < 0) marcados.push(s); else if (!c.checked && i >= 0) marcados.splice(i, 1);
+        });
+        casillas.appendChild(h('label', { clase: 'ingAutoriza' }, [c, h('span', { texto: s })]));
+      });
+      var cuales = h('div', {}, [h('div', { clase: 'suave cicloCuales', texto: '¿Cuáles? (opcional)' }), casillas]);
+      cuales.hidden = !(estado.wellness.cicloPuntos >= 3);
+      f.appendChild(h('div', { clase: 'pregunta', id: 'preguntaCiclo' }, [h('strong', { texto: '¿Cuánto te molestan hoy los síntomas del ciclo?' })]
+        .concat(escala06('cicloPuntos', 'Molestias del ciclo', '0 · nada', '6 · muchísimo', function (n) { cuales.hidden = n < 3; }), [cuales])));
+    }
     // Sueño: hora de acostarse y de levantarse (las horas dormidas las calcula la planilla) y calidad 0-6.
     var hAc = h('input', { type: 'time', id: 'wAcostarse', 'aria-label': 'Hora de acostarte' });
     var hLe = h('input', { type: 'time', id: 'wLevantarse', 'aria-label': 'Hora de levantarte' });
@@ -4755,6 +4806,7 @@ var Evolucion = (function () {
     ]));
     var com = h('textarea', { id: 'wComentario', rows: '2', maxlength: '300', placeholder: 'Comentario (opcional)' });
     com.value = estado.wellness.comentario || '';
+    com.addEventListener('input', function () { estado.wellness.comentario = com.value; });
     f.appendChild(com);
     f.appendChild(h('button', { clase: 'primario', type: 'submit', texto: w && w.existe ? 'Corregir' : 'Enviar' }));
     // Ya enviado: el cuestionario se recoge y queda una linea con el resultado y un boton para corregirlo.
@@ -4781,12 +4833,15 @@ var Evolucion = (function () {
     // El 0 es una respuesta valida: se comprueba que haya un numero, no que sea verdadero.
     if (!PREGUNTAS.every(function (q) { return respondida(r[q[0]]); })) { aviso('Responde las 8 preguntas.', 'error'); return; }
     if (!r.suenoAcostarse || !r.suenoLevantarse || !respondida(r.suenoCalidad)) { aviso('Anota tu sueño: hora de acostarte, de levantarte y su calidad.', 'error'); return; }
+    var conCiclo = estado.ciclo === 'activo' && estado.datos.rol !== 'entrenador';
+    if (conCiclo && !respondida(r.cicloPuntos)) { aviso('Responde cuánto te molestan los síntomas del ciclo (0 es «nada»).', 'error'); return; }
     var envio = {
       comentario: $('wComentario').value,
       lesion: r.lesion || '', lesionDonde: r.lesion === 'Sí' ? (r.lesionDonde || '') : ''
     };
     PREGUNTAS.forEach(function (q) { envio[q[0]] = r[q[0]]; });
     CLAVES_SUENO.forEach(function (k) { envio[k] = r[k]; });
+    if (conCiclo) { envio.cicloPuntos = r.cicloPuntos; envio.cicloSintomas = r.cicloPuntos >= 3 ? (r.cicloSintomas || []) : []; }
     conCarga('Enviando…', llamar('portalGuardarWellness', estado.token, estado.ref, estado.fecha, envio)).then(function (res) {
       if (!revisar(res)) return;
       if (res.encolado) { aviso(res.aviso, 'ok'); estado.wellnessListo = true; wellToco = false; actualizarBloqueo(); return; }       // en cola: no reenviar; la sesion se abre igual
