@@ -457,29 +457,26 @@
   .nomFormato { margin: 10px 2px 2px; font-size: 17px; font-weight: 700; }
   .cuadroFormato { margin: 12px 0 6px; padding: 10px; border: 1px solid var(--borde); border-radius: 16px; background: var(--fondo); } .cuadroFormato .nombre { font-weight: 600; } .cuadroFormato .serie { margin: 8px 0 0; } .cuadroFormato .detalle { color: var(--suave); font-size: 14px; }
   /* Todos los botones miden lo mismo y la letra no cambia de grosor: la barra no se mueve al cambiar de sección */
-  .barraAbajo button, .barraAbajo .azul .filaAzul > span { position: relative; isolation: isolate; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 0; border: 0; border-radius: 999px; background: none; color: var(--texto); font-size: 11px; font-weight: 600; }
+  .barraAbajo button, .barraAbajo .azul > span { position: relative; isolation: isolate; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 0; border: 0; border-radius: 999px; background: none; color: var(--texto); font-size: 11px; font-weight: 600; }
   .barraAbajo button[hidden] { display: none; }
   .barraAbajo { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }   /* aquí no se desliza la pantalla */
-  .barraAbajo.arrastrando::before, .barraAbajo.siguiendo::before { content: ''; position: absolute; left: 0; transform: translateX(calc(var(--mx) - var(--ex, 1px))); width: calc(var(--ma) + var(--ex, 1px) * 2); top: 6px; bottom: 6px; z-index: -1; border-radius: 999px; background: rgba(3, 9, 18, .50); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14); }
-  .barraAbajo.siguiendo::before { transition: transform var(--mt) var(--mc), width var(--mt) var(--mc); }
-  .barraAbajo.arrastrando:not(.achica)::before { transform: translateX(calc(var(--mx) - 8px)); width: calc(var(--ma) + 16px); top: -4px; bottom: -4px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22), 0 4px 12px rgba(0, 0, 0, .3); }
-  .barraAbajo.arrastrando.suelta::before { transition: transform .26s cubic-bezier(.3, 1.2, .5, 1), width .26s ease-out, top .26s ease-out, bottom .26s ease-out, box-shadow .26s; }
+  .barraAbajo.arrastrando::before, .barraAbajo.siguiendo::before { content: ''; position: absolute; left: calc(var(--mx) - var(--ex, 1px)); width: calc(var(--ma) + var(--ex, 1px) * 2); top: 6px; bottom: 6px; z-index: -1; border-radius: 999px; background: rgba(3, 9, 18, .50); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14); }
+  .barraAbajo.siguiendo::before { transition: left var(--mt) var(--mc); }
+  .barraAbajo.arrastrando:not(.achica)::before { left: calc(var(--mx) - 8px); width: calc(var(--ma) + 16px); top: -4px; bottom: -4px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22), 0 4px 12px rgba(0, 0, 0, .3); }
+  .barraAbajo.arrastrando.suelta::before { transition: left .26s cubic-bezier(.3, 1.2, .5, 1), width .26s ease-out, top .26s ease-out, bottom .26s ease-out, box-shadow .26s; }
   .barraAbajo .ico { transition: transform .14s ease-out; } .barraAbajo .sobre .ico { transform: scale(1.18); }
   .barraAbajo.arrastrando button::before, .barraAbajo.siguiendo button::before { display: none; }
   /* Al moverse la marca (2026-12-29): todo en blanco y azul solo lo que ella tapa. */
   .barraAbajo .azul { display: none; }
   .barraAbajo.arrastrando button.activa, .barraAbajo.siguiendo button.activa { color: var(--texto); }
-  /* La copia azul es una ventana del tamaño de la marca; la fila de dentro se mueve al revés y queda quieta a la vista. Solo «transform»: fluido en el iPhone. */
-  .barraAbajo.arrastrando .azul, .barraAbajo.siguiendo .azul { display: block; position: absolute; left: 0; top: 6px; bottom: 6px; width: calc(var(--ma) + var(--ex, 1px) * 2); transform: translateX(calc(var(--mx) - var(--ex, 1px))); overflow: hidden; border-radius: 999px; pointer-events: none; color: var(--acento); }
-  .barraAbajo .azul .filaAzul { display: flex; position: absolute; left: 0; top: -6px; width: var(--bw); height: var(--bh); box-sizing: border-box; padding: 6px 12px; transform: translateX(calc(var(--ex, 1px) - var(--mx))); }
-  .barraAbajo .azul .filaAzul > span { color: var(--acento); }
-  .barraAbajo .azul .filaAzul > span::before { display: none; }
-  .barraAbajo .azul .filaAzul > span[hidden] { display: none; }
-  .barraAbajo.siguiendo .azul { transition: transform var(--mt) var(--mc), width var(--mt) var(--mc); } .barraAbajo.siguiendo .azul .filaAzul { transition: transform var(--mt) var(--mc); }
-  .barraAbajo.arrastrando:not(.achica) .azul { top: -4px; bottom: -4px; width: calc(var(--ma) + 16px); transform: translateX(calc(var(--mx) - 8px)); }
-  .barraAbajo.arrastrando:not(.achica) .azul .filaAzul { top: 4px; transform: translateX(calc(8px - var(--mx))); }
-  .barraAbajo.arrastrando.suelta .azul { transition: transform .26s cubic-bezier(.3, 1.2, .5, 1), width .26s ease-out, top .26s ease-out, bottom .26s ease-out; }
-  .barraAbajo.arrastrando.suelta .azul .filaAzul { transition: transform .26s cubic-bezier(.3, 1.2, .5, 1), top .26s ease-out; }
+  .barraAbajo.arrastrando .azul, .barraAbajo.siguiendo .azul { display: flex; position: absolute; inset: 0; box-sizing: border-box; padding: 6px 12px; pointer-events: none; color: var(--acento);
+    clip-path: inset(6px calc(100% - var(--mx) - var(--ma) - var(--ex, 1px)) 6px calc(var(--mx) - var(--ex, 1px)) round 999px); }
+  .barraAbajo .azul > span { color: var(--acento); }
+  .barraAbajo .azul > span::before { display: none; }
+  .barraAbajo .azul > span[hidden] { display: none; }
+  .barraAbajo.siguiendo .azul { transition: clip-path var(--mt) var(--mc); }
+  .barraAbajo.arrastrando:not(.achica) .azul { clip-path: inset(-4px calc(100% - var(--mx) - var(--ma) - 8px) -4px calc(var(--mx) - 8px) round 999px); }
+  .barraAbajo.arrastrando.suelta .azul { transition: clip-path .26s cubic-bezier(.3, 1.2, .5, 1); }
   .barraAbajo button:disabled { opacity: .4; }
   .barraAbajo .ico { width: 28px; height: 28px; stroke: currentColor; }
   .ico .lleno { fill: currentColor; } .menu .ico .lleno { fill: var(--acento); }
@@ -6758,21 +6755,20 @@ var Evolucion = (function () {
       barra.style.setProperty('--ma', m.ancho + 'px');
     }
     barra.style.setProperty('--mx', (m.x + m.d * parte) + 'px');
-    barra.style.setProperty('--mt', g.ms ? g.ms + 'ms' : '0ms'); barra.style.setProperty('--mc', g.curva || 'linear'); barra.style.setProperty('--ex', (((parte > .5 ? g.b : m.a).id === 'navDep' ? 7 : 1) + 6 * Math.sin(Math.PI * parte)) + 'px');   // se estira a medio camino, como en Instagram barra.classList.add('siguiendo');
+    barra.style.setProperty('--mt', g.ms ? g.ms + 'ms' : '0ms'); barra.style.setProperty('--mc', g.curva || 'linear'); barra.style.setProperty('--ex', (((parte > .5 ? g.b : m.a).id === 'navDep' ? 7 : 1) + 6 * Math.sin(Math.PI * parte)) + 'px');   // se estira a medio camino, como en Instagram
+    barra.classList.add('siguiendo');
   }
   /** Copia azul de la barra: solo se ve lo que queda bajo la marca, aunque sea una parte del dibujo o de la letra. */
   function barraAzul() {
-    var barra = $('barraAbajo'), capa = barra.querySelector('.azul .filaAzul');
+    var barra = $('barraAbajo'), capa = barra.querySelector('.azul');
     if (!capa) { capa = h('div', { clase: 'azul' }); capa.setAttribute('aria-hidden', 'true'); barra.appendChild(capa); }
     vaciar(capa);
-    var fila = h('div', { clase: 'filaAzul' }); capa.appendChild(fila);
-    barra.style.setProperty('--bw', barra.clientWidth + 'px'); barra.style.setProperty('--bh', barra.clientHeight + 'px');
     Array.prototype.forEach.call(barra.children, function (b) {
       if (b.tagName !== 'BUTTON') return;
       var s = document.createElement('span'); s.hidden = b.hidden;
       Array.prototype.forEach.call(b.childNodes, function (n) { s.appendChild(n.cloneNode(true)); });
       Array.prototype.forEach.call(s.querySelectorAll('[id]'), function (n) { n.removeAttribute('id'); });
-      fila.appendChild(s);
+      capa.appendChild(s);
     });
   }
   function gestoLimpiar(g) {
@@ -6818,7 +6814,7 @@ var Evolucion = (function () {
     function holgura(b) { barra.style.setProperty('--ex', b.id === 'navDep' ? '7px' : '1px'); }
     function marcar(b) {
       if (b && barra.marcado === b) return; barra.marcado = b;
-      var todos = barra.querySelectorAll('button'), capa = barra.querySelector('.azul .filaAzul');
+      var todos = barra.querySelectorAll('button'), capa = barra.querySelector('.azul');
       Array.prototype.forEach.call(todos, function (o, i) { o.classList.toggle('sobre', o === b); if (capa && capa.children[i]) capa.children[i].classList.toggle('sobre', o === b); });
     }
     function seguir() {
