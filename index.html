@@ -457,17 +457,28 @@
   .nomFormato { margin: 10px 2px 2px; font-size: 17px; font-weight: 700; }
   .cuadroFormato { margin: 12px 0 6px; padding: 10px; border: 1px solid var(--borde); border-radius: 16px; background: var(--fondo); } .cuadroFormato .nombre { font-weight: 600; } .cuadroFormato .serie { margin: 8px 0 0; } .cuadroFormato .detalle { color: var(--suave); font-size: 14px; }
   /* Todos los botones miden lo mismo y la letra no cambia de grosor: la barra no se mueve al cambiar de sección */
-  .barraAbajo button { position: relative; isolation: isolate; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 0; border: 0; border-radius: 999px; background: none; color: var(--texto); font-size: 11px; font-weight: 600; }
+  .barraAbajo button, .barraAbajo .azul > span { position: relative; isolation: isolate; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 0; border: 0; border-radius: 999px; background: none; color: var(--texto); font-size: 11px; font-weight: 600; }
   .barraAbajo button[hidden] { display: none; }
   .barraAbajo { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }   /* aquí no se desliza la pantalla */
   .barraAbajo.arrastrando::before, .barraAbajo.siguiendo::before { content: ''; position: absolute; left: calc(var(--mx) - var(--ex, 1px)); width: calc(var(--ma) + var(--ex, 1px) * 2); top: 6px; bottom: 6px; z-index: -1; border-radius: 999px; background: rgba(3, 9, 18, .50); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14); }
   .barraAbajo.siguiendo::before { transition: left var(--mt) cubic-bezier(.22, .72, .24, 1); }
   .barraAbajo.arrastrando:not(.achica)::before { left: calc(var(--mx) - 8px); width: calc(var(--ma) + 16px); top: -4px; bottom: -4px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22), 0 4px 12px rgba(0, 0, 0, .3); }
   .barraAbajo.arrastrando.suelta::before { transition: left .26s cubic-bezier(.3, 1.2, .5, 1), width .26s ease-out, top .26s ease-out, bottom .26s ease-out, box-shadow .26s; }
-  .barraAbajo button .ico { transition: transform .14s ease-out; } .barraAbajo button.sobre .ico { transform: scale(1.18); }
+  .barraAbajo .ico { transition: transform .14s ease-out; } .barraAbajo .sobre .ico { transform: scale(1.18); }
   .barraAbajo.arrastrando button::before, .barraAbajo.siguiendo button::before { display: none; }
+  /* Al moverse la marca (2026-12-29): todo en blanco y azul solo lo que ella tapa. */
+  .barraAbajo .azul { display: none; }
+  .barraAbajo.arrastrando button.activa, .barraAbajo.siguiendo button.activa { color: var(--texto); }
+  .barraAbajo.arrastrando .azul, .barraAbajo.siguiendo .azul { display: flex; position: absolute; inset: 0; box-sizing: border-box; padding: 6px 12px; pointer-events: none; color: var(--acento);
+    clip-path: inset(6px calc(100% - var(--mx) - var(--ma) - var(--ex, 1px)) 6px calc(var(--mx) - var(--ex, 1px)) round 999px); }
+  .barraAbajo .azul > span { color: var(--acento); }
+  .barraAbajo .azul > span::before { display: none; }
+  .barraAbajo .azul > span[hidden] { display: none; }
+  .barraAbajo.siguiendo .azul { transition: clip-path var(--mt) cubic-bezier(.22, .72, .24, 1); }
+  .barraAbajo.arrastrando:not(.achica) .azul { clip-path: inset(-4px calc(100% - var(--mx) - var(--ma) - 8px) -4px calc(var(--mx) - 8px) round 999px); }
+  .barraAbajo.arrastrando.suelta .azul { transition: clip-path .26s cubic-bezier(.3, 1.2, .5, 1); }
   .barraAbajo button:disabled { opacity: .4; }
-  .barraAbajo button .ico { width: 28px; height: 28px; stroke: currentColor; }
+  .barraAbajo .ico { width: 28px; height: 28px; stroke: currentColor; }
   .ico .lleno { fill: currentColor; } .menu .ico .lleno { fill: var(--acento); }
   .barraAbajo button.activa { color: var(--acento); }
   .barraAbajo button.activa::before { content: ''; position: absolute; inset: 0 -1px; z-index: -1; border-radius: 999px; background: rgba(3, 9, 18, .50); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14); }
@@ -6661,7 +6672,7 @@ var Evolucion = (function () {
     var b = derecha && Array.prototype.filter.call(s.querySelectorAll('button.atras'), ve)[0];
     if (b) return { el: s, atras: b };
     if ($('barraAbajo').hidden || document.body.classList.contains('escribiendo')) return null;
-    var l = Array.prototype.filter.call($('barraAbajo').children, function (x) { return !x.hidden && !x.disabled && (x.id === 'navDep' || !!estado.planilla || !!ultimoDep()); }), n = l.map(function (x) { return SECCIONES[x.id]; }).indexOf(s.id), lado = derecha ? -1 : 1;
+    var l = Array.prototype.filter.call($('barraAbajo').children, function (x) { return x.tagName === 'BUTTON' && !x.hidden && !x.disabled && (x.id === 'navDep' || !!estado.planilla || !!ultimoDep()); }), n = l.map(function (x) { return SECCIONES[x.id]; }).indexOf(s.id), lado = derecha ? -1 : 1;
     b = n < 0 ? null : l[n + lado];
     return b ? { el: s, atras: b, lado: lado } : null;
   }
@@ -6732,8 +6743,22 @@ var Evolucion = (function () {
   }
   function barraAcompana(g, parte) {
     var barra = $('barraAbajo'), a = barra.querySelector('button.activa'); if (!a || !g.b) return;
+    if (!barra.classList.contains('siguiendo')) barraAzul();
     barra.style.setProperty('--mx', (a.offsetLeft + (g.b.offsetLeft - a.offsetLeft) * parte) + 'px'); barra.style.setProperty('--ma', a.offsetWidth + 'px');
     barra.style.setProperty('--mt', g.ms ? g.ms + 'ms' : '0ms'); barra.style.setProperty('--ex', (parte > .5 ? g.b : a).id === 'navDep' ? '7px' : '1px'); barra.classList.add('siguiendo');
+  }
+  /** Copia azul de la barra: solo se ve lo que queda bajo la marca, aunque sea una parte del dibujo o de la letra. */
+  function barraAzul() {
+    var barra = $('barraAbajo'), capa = barra.querySelector('.azul');
+    if (!capa) { capa = h('div', { clase: 'azul' }); capa.setAttribute('aria-hidden', 'true'); barra.appendChild(capa); }
+    vaciar(capa);
+    Array.prototype.forEach.call(barra.children, function (b) {
+      if (b.tagName !== 'BUTTON') return;
+      var s = document.createElement('span'); s.hidden = b.hidden;
+      Array.prototype.forEach.call(b.childNodes, function (n) { s.appendChild(n.cloneNode(true)); });
+      Array.prototype.forEach.call(s.querySelectorAll('[id]'), function (n) { n.removeAttribute('id'); });
+      capa.appendChild(s);
+    });
   }
   function gestoLimpiar(g) {
     $('barraAbajo').classList.remove('siguiendo');
@@ -6754,7 +6779,7 @@ var Evolucion = (function () {
     }
     // Termina el recorrido frenando de a poco, más rápido mientras más rápido iba el dedo.
     var ancho = g.eje === 'y' ? window.innerHeight : window.innerWidth, falta = listo ? Math.max(0, ancho - g.d) : g.d;
-    var ms = Math.round(Math.max(200, Math.min(340, 2.2 * falta / Math.max(Math.abs(g.v), 1.2))));
+    var ms = Math.round(Math.max(300, Math.min(380, 2.8 * falta / Math.max(Math.abs(g.v), 1.2))));
     g.ms = ms;
     [g.el, g.dest, g.telon].forEach(function (x) { if (x) x.style.transition = 'translate ' + ms + 'ms cubic-bezier(.22, .72, .24, 1)'; });
     gestoMover(g, !listo ? '0px' : g.dest ? '100vw' : '100vmax');
@@ -6774,7 +6799,10 @@ var Evolucion = (function () {
     function poner(x, ancho) { barra.style.setProperty('--mx', x + 'px'); barra.style.setProperty('--ma', ancho + 'px'); }
     /** La marca de «Deportistas» es más ancha: su nombre es el más largo. */
     function holgura(b) { barra.style.setProperty('--ex', b.id === 'navDep' ? '7px' : '1px'); }
-    function marcar(b) { botones().forEach(function (o) { o.classList.toggle('sobre', o === b); }); }
+    function marcar(b) {
+      var todos = barra.querySelectorAll('button'), capa = barra.querySelector('.azul');
+      Array.prototype.forEach.call(todos, function (o, i) { o.classList.toggle('sobre', o === b); if (capa && capa.children[i]) capa.children[i].classList.toggle('sobre', o === b); });
+    }
     function seguir() {
       var l = botones(); if (!l.length) return;
       var r = barra.getBoundingClientRect(), ancho = l[0].offsetWidth, x = Math.max(l[0].offsetLeft, Math.min(l[l.length - 1].offsetLeft, d.x - r.left - barra.clientLeft - ancho / 2));
@@ -6788,7 +6816,7 @@ var Evolucion = (function () {
     barra.addEventListener('touchstart', function (e) {
       quitar(); d = null; if (e.touches.length > 1) return;
       var x = e.touches[0].clientX; d = { x: x, x0: x, b: null, movido: false };
-      barra.classList.add('arrastrando', 'suelta'); seguir();   // la primera vez se desliza hasta el dedo
+      barraAzul(); barra.classList.add('arrastrando', 'suelta'); seguir();   // la primera vez se desliza hasta el dedo
     }, { passive: true });
     barra.addEventListener('touchmove', function (e) {
       if (!d) return; if (e.cancelable) e.preventDefault();
