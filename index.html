@@ -461,7 +461,7 @@
   .barraAbajo button[hidden] { display: none; }
   .barraAbajo { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }   /* aquí no se desliza la pantalla */
   .barraAbajo.arrastrando::before, .barraAbajo.siguiendo::before { content: ''; position: absolute; left: 0; transform: translateX(calc(var(--mx) - var(--ex, 1px))); width: calc(var(--ma) + var(--ex, 1px) * 2); top: 6px; bottom: 6px; z-index: -1; border-radius: 999px; background: rgba(3, 9, 18, .50); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14); }
-  .barraAbajo.siguiendo::before { transition: transform var(--mt) var(--mc); }
+  .barraAbajo.siguiendo::before { transition: transform var(--mt) var(--mc), width var(--mt) var(--mc); }
   .barraAbajo.arrastrando:not(.achica)::before { transform: translateX(calc(var(--mx) - 8px)); width: calc(var(--ma) + 16px); top: -4px; bottom: -4px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22), 0 4px 12px rgba(0, 0, 0, .3); }
   .barraAbajo.arrastrando.suelta::before { transition: transform .26s cubic-bezier(.3, 1.2, .5, 1), width .26s ease-out, top .26s ease-out, bottom .26s ease-out, box-shadow .26s; }
   .barraAbajo .ico { transition: transform .14s ease-out; } .barraAbajo .sobre .ico { transform: scale(1.18); }
@@ -475,7 +475,7 @@
   .barraAbajo .azul .filaAzul > span { color: var(--acento); }
   .barraAbajo .azul .filaAzul > span::before { display: none; }
   .barraAbajo .azul .filaAzul > span[hidden] { display: none; }
-  .barraAbajo.siguiendo .azul, .barraAbajo.siguiendo .azul .filaAzul { transition: transform var(--mt) var(--mc); }
+  .barraAbajo.siguiendo .azul { transition: transform var(--mt) var(--mc), width var(--mt) var(--mc); } .barraAbajo.siguiendo .azul .filaAzul { transition: transform var(--mt) var(--mc); }
   .barraAbajo.arrastrando:not(.achica) .azul { top: -4px; bottom: -4px; width: calc(var(--ma) + 16px); transform: translateX(calc(var(--mx) - 8px)); }
   .barraAbajo.arrastrando:not(.achica) .azul .filaAzul { top: 4px; transform: translateX(calc(8px - var(--mx))); }
   .barraAbajo.arrastrando.suelta .azul { transition: transform .26s cubic-bezier(.3, 1.2, .5, 1), width .26s ease-out, top .26s ease-out, bottom .26s ease-out; }
@@ -2028,9 +2028,11 @@ var Evolucion = (function () {
     // Entrenador: ve la lista. El deportista de la sesión más pronta queda elegido y su Inicio se carga por detrás.
     var tiene = function (ref) { return !!ref && datos.planillas.some(function (p) { return p.ref === ref; }); };
     if (tiene(pend)) { pintarSolicitudes(); listaGuardar(); abrirPlanilla(pend); return; }
-    if (tiene(datos.abrir)) abrirPlanilla(datos.abrir, true);
+    // Se abre en Inicio (2026-12-29): el de la sesión más pronta o, si no, el último que miró. Si ya tocó la barra mientras cargaba, manda él.
+    if (provisional && navN) { if (tiene(datos.abrir)) abrirPlanilla(datos.abrir, true); pintarLista(); window.scrollTo(0, y); return; }
+    var cual = [datos.abrir, ultimoDep()].filter(function (r) { return datos.planillas.some(function (p) { return p.ref === r && p.tipo === 'Individual'; }); })[0];
     pintarLista();
-    if (provisional) window.scrollTo(0, y);
+    if (cual) abrirPlanilla(cual);
   }
 
   function haceDias(iso, hoy) {
@@ -2447,7 +2449,10 @@ var Evolucion = (function () {
     var ref = ultimoDep(); if (!ref) { if (!$('pElegir').hidden) window.scrollTo(0, 0); else mostrar('pElegir'); aviso('Elige primero un deportista.'); return; }
     var seguir = function () { abrirPlanilla(ref); if (b.id !== 'navInicio') setTimeout(function () { b.click(); }, 0); };   // un botón no se puede «tocar» dentro de su propio toque
     if (!estado.datos.provisional) { seguir(); return; }
-    var nv = navN; conCarga('Cargando…', entrada || pedirEntrada()).then(function () { if (nv === navN && estado.datos && !estado.datos.provisional && !estado.planilla) seguir(); }, function () {});
+    var nv = navN; conCarga('Cargando…', entrada || pedirEntrada()).then(function () {   // al entrar pudo quedar ya elegido uno: la sección tocada es de ese
+      if (nv !== navN || !estado.datos || estado.datos.provisional) return;
+      if (estado.planilla) ref = estado.ref; seguir();
+    }, function () {});
   }, true);
   /** detras = true: lo deja elegido y carga su Inicio sin salir de la lista. Al tocarlo después, se muestra lo ya cargado. */
   function abrirPlanilla(ref, detras) {
@@ -6753,7 +6758,7 @@ var Evolucion = (function () {
       barra.style.setProperty('--ma', m.ancho + 'px');
     }
     barra.style.setProperty('--mx', (m.x + m.d * parte) + 'px');
-    barra.style.setProperty('--mt', g.ms ? g.ms + 'ms' : '0ms'); barra.style.setProperty('--mc', g.curva || 'linear'); barra.style.setProperty('--ex', (parte > .5 ? g.b : m.a).id === 'navDep' ? '7px' : '1px'); barra.classList.add('siguiendo');
+    barra.style.setProperty('--mt', g.ms ? g.ms + 'ms' : '0ms'); barra.style.setProperty('--mc', g.curva || 'linear'); barra.style.setProperty('--ex', (((parte > .5 ? g.b : m.a).id === 'navDep' ? 7 : 1) + 6 * Math.sin(Math.PI * parte)) + 'px');   // se estira a medio camino, como en Instagram barra.classList.add('siguiendo');
   }
   /** Copia azul de la barra: solo se ve lo que queda bajo la marca, aunque sea una parte del dibujo o de la letra. */
   function barraAzul() {
@@ -6891,7 +6896,7 @@ var Evolucion = (function () {
   }
   // La lista guardada en este celular se ve al tiro; la respuesta del servidor la reemplaza (o la borra si el acceso ya no vale).
   estado.datos = listaLeer(t);
-  if (estado.datos) { pintarLista(); pedirEntrada(); } else conCarga('Cargando…', pedirEntrada());
+  if (estado.datos) { pintarLista(); $('navDep').className = ''; $('navInicio').className = 'activa'; conCarga('Cargando…', pedirEntrada()); } else conCarga('Cargando…', pedirEntrada());
 })();
 </script>
 
