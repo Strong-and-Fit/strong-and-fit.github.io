@@ -847,9 +847,17 @@
       <!-- «Recuperación y estrés» va primero: el dia de hoy la sesion se ve recien al enviarlo. -->
       <div class="tarjeta" id="cardWellness">
         <h2>Recuperación y estrés <span class="etiqueta" id="wellnessOpcional" hidden>Opcional</span></h2>
-        <p class="suave" id="wellnessIntro">¿Cuánto se aplica a ti hoy? 0 = no se aplica para nada · 6 = se aplica totalmente.</p>
-        <form id="formWellness"></form>
         <div id="wellnessEstado" class="suave"></div>
+        <ul class="menu">
+          <li id="btnWellnessFila"><button id="btnWellness" type="button"><span>Responder</span><span class="chev">&rsaquo;</span></button></li>
+          <li id="btnCicloEntrFila" hidden><button id="btnCicloEntr" type="button"><span>Molestias del ciclo</span><span class="chev">&rsaquo;</span></button></li>
+        </ul>
+        <!-- Los dos cuestionarios se abren en el panel, como los botones de Inicio -->
+        <div id="wellnessPanel" hidden>
+          <p class="suave" id="wellnessIntro">¿Cuánto se aplica a ti hoy? 0 = no se aplica para nada · 6 = se aplica totalmente.</p>
+          <form id="formWellness"></form>
+        </div>
+        <div id="cicloEntr" hidden></div>
       </div>
 
       <div class="tarjeta" id="cardSesion">
@@ -1460,8 +1468,15 @@ var Evolucion = (function () {
     pPerfil: { pide: function (ref) { perfilN++; return llamar('portalPerfilVer', estado.token, ref); }, pinta: function (r) { var x = $('perfilCuerpo').querySelector('details'); perfilPintar(r.datos, !!x && x.open); } },
     pEval: { pide: function (ref) { return estado.evalMas ? llamar('portalTestsLista', estado.token, ref, true) : secDeNuevo('portalTestsLista', ref); }, pinta: function (r) { evalPintar(r.datos, estado.evalMas); } }
   };
+  /* Cada sección de la barra se vuelve a abrir donde quedó (2026-12-29); la que ya está a la vista, arriba. */
+  var PESTANAS = ['pFicha', 'pHoy', 'pProgreso', 'pNutricion', 'pElegir', 'pPerfil'], quedo = {}, aVista = null;
+  function quedoClave(id) { return (id === 'pElegir' ? '' : estado.ref) + '|' + id; }
   function mostrar(id) {
     menuCerrar(false);
+    var antes = PESTANAS.filter(function (x) { return !$(x).hidden; })[0];
+    if (antes && aVista) quedo[aVista] = window.scrollY;
+    aVista = PESTANAS.indexOf(id) >= 0 ? quedoClave(id) : null;
+    var alto = aVista && antes !== id ? quedo[aVista] || 0 : 0;
     ['pLogin', 'pClave', 'pPrivacidad', 'pElegir', 'pFicha', 'pIngreso', 'pEval', 'pHoy', 'pProgreso', 'pEvolucion', 'pGrafico', 'pNutricion', 'pNutEntr', 'pPerfil'].forEach(function (x) { $(x).hidden = (x !== id); });
     if (id !== 'pEvolucion') Evolucion.cerrar();
     if (id !== 'pGrafico') Evolucion.soltar3D();
@@ -1478,7 +1493,8 @@ var Evolucion = (function () {
     $('navDep').hidden = !ent; $('navPerfil').hidden = ent;
     var sin = ent && !estado.planilla;   // entrenador sin deportista elegido: los botones abren el último que miró
     $('navInicio').disabled = $('navProg').disabled = $('navNut').disabled = !ind && !sin; $('navSesion').disabled = !estado.planilla && !sin;   // la grupal solo tiene sesión
-    window.scrollTo(0, 0);
+    window.scrollTo(0, alto);
+    if (alto) setTimeout(function () { if (!$(id).hidden && window.scrollY < alto) window.scrollTo(0, alto); }, 0);   // lo que se pinta después de mostrar
     descPintar();
     teclado();
   }
@@ -4152,10 +4168,15 @@ var Evolucion = (function () {
   /* ---------- paneles del inicio (2026-12-22): resumen para mirar, sin anotar ---------- */
   var menuPide = 0, menuReloj = null, soloResumen = false;
   function claveEnSuSitio() { if ($('formClaveNueva').parentNode === $('menuCuerpo')) { $('pClave').appendChild($('claveExplica')); $('pClave').appendChild($('formClaveNueva')); } }
+  /** Los cuestionarios viven en la tarjeta: se prestan al panel y vuelven al cerrarlo. */
+  function cuestEnSuSitio() { ['wellnessPanel', 'cicloEntr'].forEach(function (id) { var n = $(id); if (n && n.parentNode === $('menuCuerpo')) { n.hidden = true; $('cardWellness').appendChild(n); } }); }
+  function cuestAbrir(boton, titulo, id) { var c = menuAbrir(boton, titulo), n = $(id); c.appendChild(n); n.hidden = false; }
+  $('btnWellness').addEventListener('click', function () { cuestAbrir(this, 'Recuperación y estrés', 'wellnessPanel'); });
+  $('btnCicloEntr').addEventListener('click', function () { cuestAbrir(this, 'Molestias del ciclo', 'cicloEntr'); });
   function menuCerrar(animado) {
     var p = $('menuPanel'); menuPide++; clearTimeout(menuReloj);
     if (p.hidden) return;
-    function fin() { p.classList.remove('cerrando'); p.hidden = true; claveEnSuSitio(); vaciar($('menuCuerpo')); vaciar($('menuPie')); $('menuPie').hidden = true; }
+    function fin() { p.classList.remove('cerrando'); p.hidden = true; claveEnSuSitio(); cuestEnSuSitio(); vaciar($('menuCuerpo')); vaciar($('menuPie')); $('menuPie').hidden = true; }
     if (!animado) { fin(); return; }
     p.classList.add('cerrando'); menuReloj = setTimeout(fin, 240);
   }
@@ -4746,9 +4767,48 @@ var Evolucion = (function () {
       Array.prototype.forEach.call(cont.querySelectorAll('input'), function (x) { x.disabled = true; });
       cont.insertBefore(h('p', { clase: 'suave', texto: futuro() ? 'Sesión planificada: se anota el mismo día.' : 'Solo para mirar: puedes anotar solo el día de hoy.' }), cont.firstChild);
     }
+    cicloEntrPintar(d);
     actualizarAvance();
     actualizarBloqueo();
     descPintar();
+  }
+
+  /** Entrenador: ve y corrige las molestias del ciclo de ese día (hoy o pasado), sin tocar el resto del cuestionario. */
+  function cicloEntrPintar(d) {
+    var c = $('cicloEntr'), ver = estado.datos.rol === 'entrenador' && d.ciclo === 'entrenador' && !futuro();
+    vaciar(c); c.hidden = c.parentNode !== $('menuCuerpo'); $('btnCicloEntrFila').hidden = !ver; if (!ver) return;
+    var ref = estado.ref, fecha = d.fecha, w = d.wellness || {}, puntos = numResp(w.cicloPuntos), marcados = (w.cicloSintomas || []).slice();
+    var botones = h('div', { clase: 'escala siete', role: 'group', 'aria-label': 'Molestias del ciclo' });
+    var casillas = h('div', { clase: 'cicloSint', role: 'group', 'aria-label': '¿Cuáles? (opcional)' });
+    var cuales = h('div', {}, [h('div', { clase: 'suave cicloCuales', texto: '¿Cuáles? (opcional)' }), casillas]);
+    for (var n = 0; n <= 6; n++) (function (n) {
+      var b = h('button', { type: 'button', texto: String(n), 'aria-pressed': puntos === n ? 'true' : 'false' });
+      b.addEventListener('click', function () {
+        puntos = n; cuales.hidden = n < 3;
+        Array.prototype.forEach.call(botones.children, function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      });
+      botones.appendChild(b);
+    })(n);
+    CICLO_SINTOMAS.forEach(function (s) {
+      var x = h('input', { type: 'checkbox' }); x.checked = marcados.indexOf(s) >= 0;
+      x.addEventListener('change', function () { var i = marcados.indexOf(s); if (x.checked && i < 0) marcados.push(s); else if (!x.checked && i >= 0) marcados.splice(i, 1); });
+      casillas.appendChild(h('label', { clase: 'ingAutoriza' }, [x, h('span', { texto: s })]));
+    });
+    cuales.hidden = !(puntos >= 3);
+    var g = h('button', { clase: 'primario', type: 'button', texto: 'Guardar molestias' });
+    g.addEventListener('click', function () {
+      if (!respondida(puntos)) { aviso('Marca de 0 a 6 las molestias del ciclo.', 'error'); return; }
+      var envio = { cicloPuntos: puntos, cicloSintomas: puntos >= 3 ? marcados.slice() : [] };
+      conCarga('Guardando…', llamar('portalGuardarCiclo', estado.token, ref, fecha, envio)).then(function (r) {
+        if (!revisar(r)) return;
+        var dc = cacheDia[ref + '|' + fecha];
+        if (dc && dc.wellness) { dc.wellness.cicloPuntos = envio.cicloPuntos; dc.wellness.cicloSintomas = envio.cicloSintomas; }
+        menuCerrar(true); aviso('Molestias del ciclo guardadas.', 'ok');
+      }, function () { aviso('Sin conexión. Revisa si se guardó antes de repetirlo.', 'error'); });
+    });
+    c.appendChild(h('div', { clase: 'pregunta' }, [h('strong', { texto: 'Molestias del ciclo ese día' }), botones,
+      h('div', { clase: 'escalaPie' }, [h('span', { texto: '0 · nada' }), h('span', { texto: '6 · muchísimo' })]), cuales]));
+    c.appendChild(g);
   }
 
   /* ---------- wellness ---------- */
@@ -4789,8 +4849,8 @@ var Evolucion = (function () {
       });
       var cuales = h('div', {}, [h('div', { clase: 'suave cicloCuales', texto: '¿Cuáles? (opcional)' }), casillas]);
       cuales.hidden = !(estado.wellness.cicloPuntos >= 3);
-      f.appendChild(h('div', { clase: 'pregunta', id: 'preguntaCiclo' }, [h('strong', { texto: '¿Cuánto te molestan hoy los síntomas del ciclo?' })]
-        .concat(escala06('cicloPuntos', 'Molestias del ciclo', '0 · nada', '6 · muchísimo', function (n) { cuales.hidden = n < 3; }), [cuales])));
+      f.appendChild(h('details', { clase: 'grupo', id: 'cicloMenu' }, [h('summary', { texto: 'Molestias del ciclo' }), h('div', { clase: 'pregunta', id: 'preguntaCiclo' }, [h('strong', { texto: '¿Cuánto te molestan hoy los síntomas del ciclo?' })]
+        .concat(escala06('cicloPuntos', 'Molestias del ciclo', '0 · nada', '6 · muchísimo', function (n) { cuales.hidden = n < 3; }), [cuales]))]));
     }
     // Sueño: hora de acostarse y de levantarse (las horas dormidas las calcula la planilla) y calidad 0-6.
     var hAc = h('input', { type: 'time', id: 'wAcostarse', 'aria-label': 'Hora de acostarte' });
@@ -4836,14 +4896,9 @@ var Evolucion = (function () {
       : 'Aún no enviado para este día.'));
     // Sin cuestionario: deportista en otro dia, o cualquier rol en un dia futuro (el servidor no acepta wellness futuro).
     var noEditable = soloMirar() || estado.fecha > estado.datos.hoy;
-    f.hidden = enviado || noEditable; $('wellnessIntro').hidden = enviado || noEditable;
+    $('btnWellnessFila').hidden = noEditable;
+    $('btnWellness').firstChild.textContent = enviado ? 'Corregir respuestas' : 'Responder';
     if (!enviado && noEditable) est.textContent = estado.fecha > estado.datos.hoy ? 'Recuperación y estrés se responde el mismo día.' : 'No se envió ese día.';
-    if (enviado && !noEditable) {
-      var bc = h('button', { clase: 'enlace', type: 'button', texto: 'Corregir respuestas' });
-      bc.addEventListener('click', function () { f.hidden = false; $('wellnessIntro').hidden = false; bc.hidden = true; });
-      est.appendChild(document.createTextNode(' '));
-      est.appendChild(bc);
-    }
   }
 
   $('formWellness').addEventListener('submit', function (ev) {
@@ -4853,7 +4908,7 @@ var Evolucion = (function () {
     if (!PREGUNTAS.every(function (q) { return respondida(r[q[0]]); })) { aviso('Responde las 8 preguntas.', 'error'); return; }
     if (!r.suenoAcostarse || !r.suenoLevantarse || !respondida(r.suenoCalidad)) { aviso('Anota tu sueño: hora de acostarte, de levantarte y su calidad.', 'error'); return; }
     var conCiclo = estado.ciclo === 'activo' && estado.datos.rol !== 'entrenador';
-    if (conCiclo && !respondida(r.cicloPuntos)) { aviso('Responde cuánto te molestan los síntomas del ciclo (0 es «nada»).', 'error'); return; }
+    if (conCiclo && !respondida(r.cicloPuntos)) { $('cicloMenu').open = true; aviso('Responde cuánto te molestan los síntomas del ciclo (0 es «nada»).', 'error'); return; }
     var envio = {
       comentario: $('wComentario').value,
       lesion: r.lesion || '', lesionDonde: r.lesion === 'Sí' ? (r.lesionDonde || '') : ''
@@ -4863,6 +4918,7 @@ var Evolucion = (function () {
     if (conCiclo) { envio.cicloPuntos = r.cicloPuntos; envio.cicloSintomas = r.cicloPuntos >= 3 ? (r.cicloSintomas || []) : []; }
     conCarga('Enviando…', llamar('portalGuardarWellness', estado.token, estado.ref, estado.fecha, envio)).then(function (res) {
       if (!revisar(res)) return;
+      menuCerrar(true);
       if (res.encolado) { aviso(res.aviso, 'ok'); estado.wellnessListo = true; wellToco = false; actualizarBloqueo(); return; }       // en cola: no reenviar; la sesion se abre igual
       aviso('Guardado.', 'ok');
       estado.wellness = Object.assign({}, envio);
@@ -6717,6 +6773,8 @@ var Evolucion = (function () {
     };
     ['touchmove', 'touchend', 'touchcancel'].forEach(function (k) { t.addEventListener(k, oye, { passive: false }); });
   }
+  var rodo = 0;   // última vez que la página se movió: si un toque llega enseguida, iba rodando por inercia
+  window.addEventListener('scroll', function () { rodo = Date.now(); }, { passive: true });
   document.addEventListener('touchstart', function (e) {
     var g = gesto;
     if (g && g.fin) { while (g.ya) gestoPaso(g); gestoSuelto(e.target); }   // sin esperar a que termine de frenar
@@ -6728,7 +6786,7 @@ var Evolucion = (function () {
       if (n.matches('input[type=range], .rueda, .maniqui') || (n === document.activeElement && n.matches('input, textarea')) || c.touchAction === 'none' || (n.scrollWidth > n.clientWidth + 1 && /auto|scroll/.test(c.overflowX))) return;
       if (n.scrollTop > 0) arriba = false;
     }
-    gesto = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now(), o: o, arriba: arriba, d: 0, v: 0, ult: 0, hora: e.timeStamp };
+    gesto = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now(), o: o, arriba: arriba, d: 0, v: 0, ult: 0, hora: e.timeStamp, inercia: Date.now() - rodo < 150 };
   }, { passive: true });
   function gestoSigue(e) {
     var g = gesto; if (!g || g.fin) return;
@@ -6737,8 +6795,12 @@ var Evolucion = (function () {
     if (!g.eje) {
       if (g.o && g.arriba && dy > Math.abs(dx) && e.cancelable) e.preventDefault();
       if (Math.abs(dx) < 7 && Math.abs(dy) < 7) return;
+      if (g.torcido && (Math.abs(dx) < 20 || Math.abs(dx) < 2 * Math.abs(dy))) { if (Math.abs(dy) >= 7) { g.x += dx; g.y += dy; } return; }
       var lados = Math.abs(dx) > 1.1 * Math.abs(dy), p = lados ? (g.o ? (dx > 0 ? g.o : null) : pantallaIr(dx > 0)) : dy > 1.5 * Math.abs(dx) && g.arriba ? g.o : null;
-      if (!p) { gesto = null; return; }
+      if (!p) {   // al frenar la página el dedo suele bajar un poco antes de ir al lado: no se descarta
+        if (g.inercia && !lados) { g.torcido = true; g.x += dx; g.y += dy; g.t = Date.now(); } else gesto = null;
+        return;
+      }
       g.eje = lados ? 'x' : 'y'; g.base = Math.min(12, Math.abs(lados ? dx : dy)); g.el = p.el; g.atras = lados ? p.atras : null; g.b = g.atras || p.b; g.lado = p.lado || 0;
       if (!g.o) { document.body.classList.add('deslizando'); gestoAsomar(g); }
     }
@@ -6751,7 +6813,8 @@ var Evolucion = (function () {
   /** Pone la otra pantalla en el lugar que tendrá (arriba del todo): detrás de un telón que se mueve con la actual, o al lado. */
   function gestoAsomar(g) {
     var s = g.el, r = s.getBoundingClientRect(), arriba = r.top + window.scrollY, d = g.dest = asomar(g.b, s);
-    d.style.top = arriba + 'px'; d.style.left = r.left + 'px'; d.style.width = r.width + 'px'; s.classList.add('movida');
+    d.style.top = arriba - (d.hasAttribute('data-copia') ? 0 : quedo[quedoClave(d.id)] || 0) + 'px';   // asoma donde quedó
+    d.style.left = r.left + 'px'; d.style.width = r.width + 'px'; s.classList.add('movida');
     if (!g.lado) { g.telon = h('div', { clase: 'telon' }); s.parentNode.appendChild(g.telon); }
   }
   // «translate» se suma a la animación con que nacen y se cierran los menús (que usa «transform»).
@@ -6846,20 +6909,24 @@ var Evolucion = (function () {
     /** La lupa se achica sobre el botón hasta quedar como la marca de la sección elegida. */
     function soltar(b) { d = null; if (!b) { quitar(); return; } barra.classList.add('suelta', 'achica'); poner(b.offsetLeft, b.offsetWidth); holgura(b); marcar(null); reloj = setTimeout(quitar, 320); }
     barra.addEventListener('touchstart', function (e) {
-      quitar(); d = null; if (e.touches.length > 1) return;
-      var x = e.touches[0].clientX; d = { x: x, x0: x, b: null, movido: false };
+      quitar(); d = null; if (e.targetTouches.length > 1) return;   // otro dedo puede seguir moviendo la página
+      var x = e.targetTouches[0].clientX; d = { x: x, x0: x, b: null, movido: false };
       barraAzul(); barra.classList.add('arrastrando', 'suelta'); seguir();   // la primera vez se desliza hasta el dedo
     }, { passive: true });
     barra.addEventListener('touchmove', function (e) {
       if (!d) return; if (e.cancelable) e.preventDefault();
-      d.x = e.touches[0].clientX; if (Math.abs(d.x - d.x0) > 6) d.movido = true;
+      d.x = e.targetTouches[0].clientX; if (Math.abs(d.x - d.x0) > 6) d.movido = true;
       barra.classList.remove('suelta'); seguir();
     }, { passive: false });
     barra.addEventListener('touchend', function (e) {
-      if (!d) return; var b = d.b, movido = d.movido; soltar(b); if (!movido || !b) return;   // un toque corto sigue como siempre
+      if (!d) return; var b = d.b, movido = d.movido; soltar(b); if (!b) return;
+      // El toque corto también se atiende aquí: con la página rodando, el iPhone no manda el «click».
+      if (!movido && (!e.target.closest || e.target.closest('button') !== b)) return;
       if (e.cancelable) e.preventDefault();
-      if (b.className.indexOf('activa') < 0) b.click();
+      if (!movido || b.className.indexOf('activa') < 0) { b.click(); atendido = Date.now(); }
     });
+    var atendido = 0;   // si igual llega el «click» del dedo, se ignora
+    document.addEventListener('click', function (ev) { if (ev.isTrusted && Date.now() - atendido < 600 && barra.contains(ev.target)) { ev.stopPropagation(); ev.preventDefault(); } }, true);
     barra.addEventListener('touchcancel', function () { soltar(null); });
   })();
 
