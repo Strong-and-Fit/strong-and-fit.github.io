@@ -452,6 +452,7 @@
   /* Recargar: redondo como en los navegadores, en la fila del título */
   #pHoy > .tarjeta:first-child { padding-bottom: 14px; }
   #pHoy .semDias { margin-bottom: 0; }
+  #pHoy .cab > strong { white-space: nowrap; font-size: min(18px, 4.6vw); }   /* el título en una sola línea */
   .amrap { border: 1px solid var(--borde); border-radius: 12px; padding: 10px 12px; margin: 10px 0; }
   .amrap .serie { margin-top: 6px; }
   .nomFormato { margin: 10px 2px 2px; font-size: 17px; font-weight: 700; }
@@ -507,6 +508,7 @@
   .contenedor:has(> .movida) { overflow-x: clip; }
   body.deslizando .pantallaCarga:not(.guardando):not(.asoma) { visibility: hidden; }
   .contenedor > .pantallaCarga.asoma { display: flex !important; top: 0 !important; left: 0 !important; width: 100% !important; box-sizing: border-box; }   /* lo que falta cargar se asoma como la pantalla de carga */
+  .telon, .asoma[data-copia] { pointer-events: none; }   /* son de paso: el dedo que vuelve toca la pantalla de verdad */
   .movida { position: relative; z-index: 2; will-change: translate; }
   .movida, .telon { will-change: translate; }   /* la tarjeta que se va se dibuja aparte: sin tirones */
   .contenedor > .asoma { display: block !important; position: fixed; z-index: 0; margin: 0; will-change: translate; }
@@ -829,7 +831,7 @@
       <div class="tarjeta">
         <div class="cab">
           <button class="atras" id="btnVolver" type="button" hidden aria-label="Volver a Deportistas" title="Volver"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
-          <strong>Sesiones de Entrenamiento</strong>
+          <strong>Sesión de entrenamiento</strong>
         </div>
         <div class="fecha">
           <button type="button" id="diaAntes" aria-label="Semana anterior">&lsaquo;</button>
@@ -6704,8 +6706,20 @@ var Evolucion = (function () {
     else if (b.id === 'navDep') { grupoVisto = null; $('filtro').value = ''; pintarLista(true); }
     return e;
   }
+  /** Cada paso pendiente del final del gesto queda a mano para hacerlo antes si el dedo vuelve (2026-12-29). */
+  function gestoLuego(g, fn, ms) { g.ya = fn; g.reloj = setTimeout(function () { gestoPaso(g); }, ms); }
+  function gestoPaso(g) { var f = g.ya; clearTimeout(g.reloj); g.ya = null; if (f) f(); }
+  /** Si al terminar el gesto anterior se redibuja lo que está bajo el dedo, los toques ya no llegan a «document»: se escuchan ahí mismo. */
+  function gestoSuelto(t) {
+    var oye = function (ev) {
+      if (!t.isConnected) { if (ev.type === 'touchmove') gestoSigue(ev); else if (ev.type === 'touchend') gestoFin(ev); else gestoFin(true); }
+      if (ev.type !== 'touchmove') ['touchmove', 'touchend', 'touchcancel'].forEach(function (k) { t.removeEventListener(k, oye); });
+    };
+    ['touchmove', 'touchend', 'touchcancel'].forEach(function (k) { t.addEventListener(k, oye, { passive: false }); });
+  }
   document.addEventListener('touchstart', function (e) {
-    if (gesto && gesto.fin) return;
+    var g = gesto;
+    if (g && g.fin) { while (g.ya) gestoPaso(g); gestoSuelto(e.target); }   // sin esperar a que termine de frenar
     // Mientras se lee también se desliza; guardando no hay gestos.
     gesto = null; if (e.touches.length > 1 || cargas.some(function (c) { return !c.lee; })) return;
     var arriba = true, o = deEncima();
@@ -6716,7 +6730,7 @@ var Evolucion = (function () {
     }
     gesto = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now(), o: o, arriba: arriba, d: 0, v: 0, ult: 0, hora: e.timeStamp };
   }, { passive: true });
-  document.addEventListener('touchmove', function (e) {
+  function gestoSigue(e) {
     var g = gesto; if (!g || g.fin) return;
     if (e.touches.length > 1) { gestoFin(true); return; }
     var dx = e.touches[0].clientX - g.x, dy = e.touches[0].clientY - g.y;
@@ -6732,7 +6746,8 @@ var Evolucion = (function () {
     var d = (g.eje === 'y' ? dy : g.lado === 1 ? -dx : dx) - g.base, dt = e.timeStamp - g.hora;
     if (dt > 0) { g.v = .7 * (d - g.ult) / dt + .3 * g.v; g.ult = d; g.hora = e.timeStamp; }   // velocidad del dedo (px/ms)
     g.d = Math.max(0, d); gestoMover(g, g.d + 'px');
-  }, { passive: false });
+  }
+  document.addEventListener('touchmove', gestoSigue, { passive: false });
   /** Pone la otra pantalla en el lugar que tendrá (arriba del todo): detrás de un telón que se mueve con la actual, o al lado. */
   function gestoAsomar(g) {
     var s = g.el, r = s.getBoundingClientRect(), arriba = r.top + window.scrollY, d = g.dest = asomar(g.b, s);
@@ -6786,7 +6801,7 @@ var Evolucion = (function () {
     if (listo && g.atras && !g.dest) { limpiar(); g.b.click(); return; }
     g.fin = true;
     if (listo && g.el === $('chatPanel')) {   // vuelve a su botón desde donde quedó el dedo, con la misma animación de la X
-      g.el.style.transition = 'translate .24s ease-in'; gestoMover(g, '0px'); g.b.click(); setTimeout(limpiar, 420); return;
+      g.el.style.transition = 'translate .24s ease-in'; gestoMover(g, '0px'); g.b.click(); gestoLuego(g, limpiar, 420); return;
     }
     // Termina el recorrido frenando de a poco, más rápido mientras más rápido iba el dedo.
     var ancho = g.eje === 'y' ? window.innerHeight : window.innerWidth, falta = listo ? Math.max(0, ancho - g.d) : g.d;
@@ -6796,10 +6811,10 @@ var Evolucion = (function () {
     g.ms = ms; g.curva = curva;
     [g.el, g.dest, g.telon].forEach(function (x) { if (x) x.style.transition = 'translate ' + ms + 'ms ' + curva; });
     gestoMover(g, !listo ? '0px' : g.dest ? '100vw' : '100vmax');
-    setTimeout(function () {
+    gestoLuego(g, function () {
       if (!listo) { limpiar(); return; }
       if (g.dest) { if (cargas.length) navegar(); limpiar(); g.b.click(); return; }   // lo que se leía era de la pantalla que se deja
-      g.el.style.visibility = 'hidden'; g.b.click(); setTimeout(limpiar, 260);
+      g.el.style.visibility = 'hidden'; g.b.click(); gestoLuego(g, limpiar, 260);
     }, ms + 10);
   }
   document.addEventListener('touchend', gestoFin);
