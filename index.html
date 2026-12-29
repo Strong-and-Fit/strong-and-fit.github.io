@@ -459,10 +459,10 @@
   .barraAbajo button { position: relative; isolation: isolate; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 0; border: 0; border-radius: 999px; background: none; color: var(--texto); font-size: 11px; font-weight: 600; }
   .barraAbajo button[hidden] { display: none; }
   .barraAbajo { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }   /* aquí no se desliza la pantalla */
-  .barraAbajo.arrastrando::before, .barraAbajo.siguiendo::before { content: ''; position: absolute; left: var(--mx); width: var(--ma); top: 6px; bottom: 6px; z-index: -1; border-radius: 999px; background: rgba(3, 9, 18, .55); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18); }
+  .barraAbajo.arrastrando::before, .barraAbajo.siguiendo::before { content: ''; position: absolute; left: calc(var(--mx) - var(--ex, 1px)); width: calc(var(--ma) + var(--ex, 1px) * 2); top: 6px; bottom: 6px; z-index: -1; border-radius: 999px; background: rgba(3, 9, 18, .50); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14); }
   .barraAbajo.siguiendo::before { transition: left var(--mt) cubic-bezier(.22, .72, .24, 1); }
-  .barraAbajo.arrastrando::before { left: calc(var(--mx) - 8px); width: calc(var(--ma) + 16px); top: -4px; bottom: -4px; background: rgba(255, 255, 255, .13); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .24), inset 0 7px 14px rgba(255, 255, 255, .08), 0 4px 12px rgba(0, 0, 0, .3); }
-  .barraAbajo.arrastrando.suelta::before { transition: left .2s cubic-bezier(.3, 1.25, .5, 1), width .2s; }
+  .barraAbajo.arrastrando:not(.achica)::before { left: calc(var(--mx) - 8px); width: calc(var(--ma) + 16px); top: -4px; bottom: -4px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22), 0 4px 12px rgba(0, 0, 0, .3); }
+  .barraAbajo.arrastrando.suelta::before { transition: left .26s cubic-bezier(.3, 1.2, .5, 1), width .26s ease-out, top .26s ease-out, bottom .26s ease-out, box-shadow .26s; }
   .barraAbajo button .ico { transition: transform .14s ease-out; } .barraAbajo button.sobre .ico { transform: scale(1.18); }
   .barraAbajo.arrastrando button::before, .barraAbajo.siguiendo button::before { display: none; }
   .barraAbajo button:disabled { opacity: .4; }
@@ -470,6 +470,7 @@
   .ico .lleno { fill: currentColor; } .menu .ico .lleno { fill: var(--acento); }
   .barraAbajo button.activa { color: var(--acento); }
   .barraAbajo button.activa::before { content: ''; position: absolute; inset: 0 -1px; z-index: -1; border-radius: 999px; background: rgba(3, 9, 18, .50); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14); }
+  .barraAbajo #navDep.activa::before { inset: 0 -7px; }   /* que no roce la «D» */
   .globo { position: absolute; top: 4px; right: 18%; min-width: 18px; height: 18px; border-radius: 9px; background: var(--error); color: #fff; font-size: 11px; line-height: 18px; text-align: center; }
   .globo[hidden] { display: none; }
   body.conBarra .contenedor { padding-bottom: 96px; }
@@ -492,9 +493,8 @@
   body:has(#chatPanel:not([hidden])) .pantallaCarga:not(.guardando) { z-index: 79; }   /* al cambiar de sección con el chat abierto, la carga queda detrás */
   /* Deslizar (2026-12-27): la pantalla que se arrastra (.movida), la que se asoma (.asoma) y, al volver, el fondo opaco que las separa (.telon). */
   .contenedor:has(> .movida) { overflow-x: clip; }
-  body.deslizando .pantallaCarga:not(.guardando) { visibility: hidden; }
-  .pantallaCarga:not(.guardando):not([hidden]) { animation: cargaEntra .22s ease .1s backwards; }   /* la carga aparece suave */
-  @keyframes cargaEntra { from { opacity: 0; } }
+  body.deslizando .pantallaCarga:not(.guardando):not(.asoma) { visibility: hidden; }
+  .contenedor > .pantallaCarga.asoma { display: flex !important; top: 0 !important; left: 0 !important; width: 100% !important; box-sizing: border-box; }   /* lo que falta cargar se asoma como la pantalla de carga */
   .movida { position: relative; z-index: 2; will-change: translate; }
   .contenedor > .asoma { display: block !important; position: fixed; z-index: 0; margin: 0; will-change: translate; }
   .telon { position: fixed; inset: 0; z-index: 1; background: var(--degradado); box-shadow: -8px 0 24px rgba(0, 0, 0, .5); }
@@ -1772,8 +1772,9 @@ var Evolucion = (function () {
   function abrirPerfil() {
     var c = $('perfilCuerpo'), mio = ++perfilN, tk = estado.token, ref = estado.ref, ya = perfilDe === ref && !!c.firstChild; aviso(''); if (!ya) vaciar(c);
     $('btnPerfilVolver').hidden = estado.planilla.tipo === 'Individual';
-    mostrar('pPerfil'); if (!ya) c.appendChild(h('p', { clase: 'suave', texto: 'Cargando…' }));
-    llamar('portalPerfilVer', tk, ref).then(function (r) {
+    mostrar('pPerfil');
+    var pedido = llamar('portalPerfilVer', tk, ref);
+    (ya ? pedido : conCarga('Cargando…', pedido)).then(function (r) {
       if (mio !== perfilN || estado.token !== tk || estado.ref !== ref) return;
       var ok = revisar(r); if (ya && (!ok || c.querySelector('form'))) return;   // anotando un período: no se le repinta
       vaciar(c); perfilPintar(ok ? r.datos : null);
@@ -6618,10 +6619,10 @@ var Evolucion = (function () {
     if (b.id === 'btnGrupos') {   // misma pantalla con otra lista: se arma en una copia
       e = copia(); en(e, 'btnGrupos').hidden = true; en(e, 'elegirTitulo').textContent = 'Deportistas'; en(e, 'filtro').value = ''; x = en(e, 'listaPlanillas'); vaciar(x); pintarGrupos(x);
     } else if (b.id === 'btnLoginVolver') { e = copia(); x = loginAntes(); en(e, 'loginTitulo').textContent = LOGIN[x]; Object.keys(LOGIN).forEach(function (y) { en(e, y).hidden = y !== x; }); if (x === 'formMenu') { en(e, 'btnLoginVolver').hidden = true; en(e, 'loginCab').className = ''; } }
-    else if (id === 'pHoy' ? !cacheDia[ref + '|' + estado.fecha] : id === 'pNutricion' ? !(x = seccion[secClave('portalNutricion', ref, nutDia())]) || !x.r
+    else if (b.id === 'navInicio' && estado.detras && !estado.detras.listo ? true : id === 'pHoy' ? !cacheDia[ref + '|' + estado.fecha] : id === 'pNutricion' ? !(x = seccion[secClave('portalNutricion', ref, nutDia())]) || !x.r
       : b.id === 'navProg' ? !seccionLista('portalMiProgreso', ref) : id === 'pPerfil' ? perfilDe !== ref : !id) {
-      e = h('div', { clase: 'tarjeta' }, [h('h1', { texto: b.querySelector('span') ? b.querySelector('span').textContent : 'Evaluación' }), h('p', { clase: 'suave', texto: 'Cargando…' })]);
-      s.parentNode.appendChild(e);
+      e = $('pantallaCarga').cloneNode(true); e.removeAttribute('id'); Array.prototype.forEach.call(e.querySelectorAll('[id]'), function (y) { y.removeAttribute('id'); });
+      e.hidden = false; e.classList.remove('guardando'); e.querySelector('p').textContent = 'Cargando…'; s.parentNode.appendChild(e);
     }
     if (e) { e.setAttribute('data-copia', ''); e.classList.add('asoma'); return e; }
     e = $(id); e.classList.add('asoma');   // primero visible: al pintar se miden alturas
@@ -6677,7 +6678,7 @@ var Evolucion = (function () {
   function barraAcompana(g, parte) {
     var barra = $('barraAbajo'), a = barra.querySelector('button.activa'); if (!a || !g.b) return;
     barra.style.setProperty('--mx', (a.offsetLeft + (g.b.offsetLeft - a.offsetLeft) * parte) + 'px'); barra.style.setProperty('--ma', a.offsetWidth + 'px');
-    barra.style.setProperty('--mt', g.ms ? g.ms + 'ms' : '0ms'); barra.classList.add('siguiendo');
+    barra.style.setProperty('--mt', g.ms ? g.ms + 'ms' : '0ms'); barra.style.setProperty('--ex', (parte > .5 ? g.b : a).id === 'navDep' ? '7px' : '1px'); barra.classList.add('siguiendo');
   }
   function gestoLimpiar(g) {
     $('barraAbajo').classList.remove('siguiendo');
@@ -6716,17 +6717,19 @@ var Evolucion = (function () {
     var barra = $('barraAbajo'), d = null, reloj = null;
     function botones() { return Array.prototype.filter.call(barra.querySelectorAll('button'), function (b) { return !b.hidden && !b.disabled; }); }
     function poner(x, ancho) { barra.style.setProperty('--mx', x + 'px'); barra.style.setProperty('--ma', ancho + 'px'); }
+    /** La marca de «Deportistas» es más ancha: su nombre es el más largo. */
+    function holgura(b) { barra.style.setProperty('--ex', b.id === 'navDep' ? '7px' : '1px'); }
     function marcar(b) { botones().forEach(function (o) { o.classList.toggle('sobre', o === b); }); }
     function seguir() {
       var l = botones(); if (!l.length) return;
       var r = barra.getBoundingClientRect(), ancho = l[0].offsetWidth, x = Math.max(l[0].offsetLeft, Math.min(l[l.length - 1].offsetLeft, d.x - r.left - barra.clientLeft - ancho / 2));
       poner(x, ancho);
       d.b = l.reduce(function (m, b) { return Math.abs(b.offsetLeft - x) < Math.abs(m.offsetLeft - x) ? b : m; });
-      marcar(d.b);
+      holgura(d.b); marcar(d.b);
     }
-    function quitar() { clearTimeout(reloj); barra.classList.remove('arrastrando', 'suelta'); marcar(null); }
-    /** La lupa se acomoda sobre el botón y desaparece. */
-    function soltar(b) { d = null; if (!b) { quitar(); return; } barra.classList.add('suelta'); poner(b.offsetLeft, b.offsetWidth); marcar(null); reloj = setTimeout(quitar, 240); }
+    function quitar() { clearTimeout(reloj); barra.classList.remove('arrastrando', 'suelta', 'achica'); marcar(null); }
+    /** La lupa se achica sobre el botón hasta quedar como la marca de la sección elegida. */
+    function soltar(b) { d = null; if (!b) { quitar(); return; } barra.classList.add('suelta', 'achica'); poner(b.offsetLeft, b.offsetWidth); holgura(b); marcar(null); reloj = setTimeout(quitar, 320); }
     barra.addEventListener('touchstart', function (e) {
       quitar(); d = null; if (e.touches.length > 1) return;
       var x = e.touches[0].clientX; d = { x: x, x0: x, b: null, movido: false };
