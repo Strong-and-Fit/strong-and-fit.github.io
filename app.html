@@ -202,6 +202,15 @@
     transform-origin: calc(100% - 27px) calc(100% - 29px); animation: nacer .32s cubic-bezier(.2, .8, .2, 1) both; }
   .descPanel.cerrando .descCaja, .chatPanel.cerrando { animation: volver .24s ease-in both; pointer-events: none; }
   @keyframes girar { to { transform: rotate(360deg); } }
+  /* Entrada: la barra sube y, después, el botón del chat brota como un punto azul que crece y estalla como burbuja (2026-12-29). */
+  .barraAbajo.entra { animation: subeBarra .55s cubic-bezier(.2, .9, .3, 1.15) both; }
+  @keyframes subeBarra { from { translate: 0 calc(100% + 20px); opacity: 0; } to { translate: 0 0; opacity: 1; } }
+  .chatBtn.porNacer { visibility: hidden; }
+  .chatBtn.nace { animation: brota .7s .45s cubic-bezier(.35, .6, .3, 1) both; }
+  .chatBtn.nace .ico { animation: asoma .7s .45s both; }
+  @keyframes brota { 0% { transform: scale(0); } 30% { transform: scale(.24); } 45% { transform: scale(.28); } 100% { transform: scale(1); } }
+  @keyframes asoma { 0%, 60% { opacity: 0; } 100% { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .barraAbajo.entra, .chatBtn.nace, .chatBtn.nace .ico { animation: none; } }
   @keyframes nacer { from { transform: scale(.06); opacity: 0; } 45% { opacity: 1; } to { transform: scale(1); opacity: 1; } }
   @keyframes volver { from { transform: scale(1); opacity: 1; } 55% { opacity: 1; } to { transform: scale(.06); opacity: 0; } }
   body:has(.lineaSitio) .chatPanel { top: 12px; }   /* dentro de Sites no hay barra de arriba propia */
@@ -1394,8 +1403,18 @@ var Evolucion = (function () {
     var p = $('pantallaCarga');
     p.classList.toggle('guardando', cargas.some(function (c) { return !c.lee; }));
     p.hidden = !cargas.length;
-    if (!cargas.length) clearTimeout(cargaReloj);
+    if (!cargas.length) { clearTimeout(cargaReloj); chatNacer(); }
   }
+  /** El botón del chat nace cuando ya no hay pantalla de carga que lo tape (un turno después, por si empieza otra). */
+  function chatNacer() {
+    setTimeout(function () {
+      var b = $('chatBtn');
+      if (cargas.length || b.hidden || !b.classList.contains('porNacer')) return;
+      b.classList.remove('porNacer'); b.classList.add('nace');
+    }, 0);
+  }
+  $('chatBtn').addEventListener('animationend', function (ev) { if (ev.animationName === 'brota') this.classList.remove('nace'); });
+  $('barraAbajo').addEventListener('animationend', function (ev) { if (ev.animationName === 'subeBarra') this.classList.remove('entra'); });
   function conCarga(txt, promesa) {
     var mia = { lee: /^(Cargando|Actualizando)/.test(txt || 'Cargando') };
     cargas.push(mia);
@@ -1485,10 +1504,13 @@ var Evolucion = (function () {
     // Barra de abajo: el entrenador la ve siempre; el deportista, dentro de su planilla individual.
     var ent = !!estado.datos && estado.datos.rol === 'entrenador', ind = !!estado.planilla && estado.planilla.tipo === 'Individual';
     var conBarra = ent ? id !== 'pLogin' && id !== 'pClave' : ind && ['pFicha', 'pIngreso', 'pHoy', 'pEval', 'pProgreso', 'pEvolucion', 'pGrafico', 'pNutricion', 'pNutEntr', 'pPerfil'].indexOf(id) >= 0;
+    if (conBarra && $('barraAbajo').hidden) $('barraAbajo').classList.add('entra');   // entra desde abajo: al iniciar sesión y al terminar de firmar
     $('barraAbajo').hidden = !conBarra;
+    var sinChat = $('chatBtn').hidden;
     $('btnSalir').hidden = !estado.token || id === 'pLogin';
     $('btnRenovar').hidden = !estado.token || !estado.datos || !RENUEVA[id];
     $('chatBtn').hidden = !estado.datos || estado.datos.provisional || !estado.datos.planillas.length || id === 'pLogin' || id === 'pClave' || id === 'pPrivacidad';
+    if (sinChat && !$('chatBtn').hidden) { $('chatBtn').classList.remove('nace'); $('chatBtn').classList.add('porNacer'); chatNacer(); }
     document.body.classList.toggle('conBarra', conBarra);
     var act = { pFicha: 'navInicio', pIngreso: 'navInicio', pEval: 'navInicio', pElegir: 'navDep', pHoy: 'navSesion', pProgreso: 'navProg', pEvolucion: 'navProg', pGrafico: 'navProg', pNutricion: 'navNut', pNutEntr: 'navNut', pPerfil: 'navPerfil' }[id];
     ['navInicio', 'navSesion', 'navProg', 'navNut', 'navPerfil', 'navDep'].forEach(function (x) { $(x).className = x === act ? 'activa' : ''; });
@@ -1514,6 +1536,7 @@ var Evolucion = (function () {
   }
 
   function cerrarLocal() {
+    navegar(); cargas = []; pintarCarga(); renuevaTras = null; entrada = null;   // lo que se estaba leyendo de la sesión que se cierra ya no tapa la entrada (2026-12-29)
     cacheDia = {}; pidiendo = {}; olvidarSecciones(); ingreso = null; perfil = null; vaciar($('formIngreso')); vaciar($('formPerfil')); perfilN++; vaciar($('perfilCuerpo'));
     nut = { d: null, fecha: '', e: null, modoEd: 'ent' }; nutPide++; vaciar($('nutComidas'));
     chatOlvidar();
@@ -1717,6 +1740,18 @@ var Evolucion = (function () {
   }
   $('btnPrivLogin').addEventListener('click', function () { aviso(''); privLeer(this); });
   /** «Antes de empezar»: nada marcado; sin la obligatoria no se avanza (el servidor también lo exige). */
+  /** Desde donde estaba, el recuadro crece hasta la pantalla completa; con el celular derecho además gira, para que se entienda que hay que girarlo. */
+  function firmaCrecer(c, antes, fondo) {
+    if (!c.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var d = c.getBoundingClientRect(), giro = window.matchMedia('(orientation: portrait)').matches;
+    var dx = antes.left + antes.width / 2 - d.left - d.width / 2, dy = antes.top + antes.height / 2 - d.top - d.height / 2;
+    // El contenedor está girado 90°: lo que en pantalla es (dx, dy), ahí dentro es (dy, -dx).
+    var desde = 'translate(' + (giro ? dy : dx) + 'px, ' + (giro ? -dx : dy) + 'px) rotate(' + (giro ? -90 : 0) + 'deg) scale(' + antes.width / c.offsetWidth + ')';
+    c.animate([{ transform: desde }, { transform: 'none' }], { duration: 750, delay: 90, easing: 'cubic-bezier(.5, 0, .2, 1)', fill: 'backwards' });
+    fondo.animate([{ backgroundColor: 'rgba(11, 26, 46, 0)' }, { backgroundColor: 'rgb(11, 26, 46)' }], { duration: 400, easing: 'ease-out' });
+    var lado = fondo.querySelector('.firmaLado');
+    if (lado) lado.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: 600, fill: 'backwards' });
+  }
   /** Recuadro para firmar con el dedo (o el mouse). Solo guarda el dibujo. */
   function firmaCaja(alCambiar) {
     var W = 640, H = 340, c = h('canvas', { clase: 'firma', role: 'img', 'aria-label': 'Recuadro para firmar con el dedo' }), x = c.getContext('2d'), u = null, largo = 0, f, grande = null;
@@ -1731,9 +1766,11 @@ var Evolucion = (function () {
     var ampliar = function (b) {
       if (grande) return;
       var hueco = document.createComment('firma'), listo = privBoton('Listo', 'primario', function () { hueco.parentNode.replaceChild(c, hueco); grande.remove(); grande = null; u = null; alCambiar(); b.focus({ preventScroll: true }); });
+      var antes = c.getBoundingClientRect();
       c.parentNode.replaceChild(hueco, c);
       grande = h('div', { clase: 'firmaGrande', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Firmar en pantalla completa' }, [h('div', {}, [c, h('div', { clase: 'firmaLado' }, [h('span', { texto: 'Firma aquí' }), privBoton('Borrar', 'primario segundo', limpiar), listo])])]);
       document.body.appendChild(grande); listo.focus({ preventScroll: true });
+      firmaCrecer(c, antes, grande);
     };
     c.addEventListener('pointerdown', function (ev) { if (!ev.isPrimary) return; ev.preventDefault(); u = punto(ev); try { c.setPointerCapture(ev.pointerId); } catch (e) { /* sigue igual */ } });
     c.addEventListener('pointermove', function (ev) {
@@ -5260,9 +5297,9 @@ var Evolucion = (function () {
 
   /* ---------- chat (paso 3, 2026-12-20): solo texto por ahora ----------
      Pregunta si hay algo nuevo cada 60 s (20 s con el chat abierto) y solo con el portal a la vista. */
-  function chatNuevo() { return { ref: null, abierto: false, estado: {}, ult: 0, etq: '', visto: 0, mirando: false, pide: 0, foco: null, vista: null }; }
+  function chatNuevo() { return { ref: null, abierto: false, estado: {}, ult: 0, etq: '', visto: 0, mirando: false, pide: 0, foco: null, vista: null, firma: '', guardado: {} }; }
   var chat = chatNuevo();
-  function chatOlvidar() { chatCallar(); audioDescartar(); chat = chatNuevo(); $('chatPanel').classList.remove('cerrando'); $('chatPanel').hidden = true; $('chatNum').hidden = true; $('chatTxt').value = ''; }
+  function chatOlvidar() { chatCallar(); audioDescartar(); chat = chatNuevo(); $('chatPanel').classList.remove('cerrando'); $('chatPanel').hidden = true; $('chatNum').hidden = true; $('chatTxt').value = ''; vaciar($('chatLista')); }
   function chatNumero() {
     var n = 0; Object.keys(chat.estado).forEach(function (k) { n += chat.estado[k].n || 0; });
     $('chatNum').textContent = n > 99 ? '99+' : String(n); $('chatNum').hidden = !n;
@@ -5305,22 +5342,40 @@ var Evolucion = (function () {
       l.appendChild(b);
     });
   }
+  /** Lo pintado de un chat se guarda tal cual (fotos, videos y audios incluidos) para volver a ponerlo sin cargar de nuevo. */
+  function chatGuardar() {
+    var l = $('chatLista'), firma = chat.firma; chat.firma = '';
+    if (!chat.ref || !firma) return;
+    if (/No se pudo cargar/.test(l.textContent) || (l.querySelector && l.querySelector('img[alt^="No se pudo"]'))) { delete chat.guardado[chat.ref]; return; }   // lo que falló se vuelve a pedir
+    chat.guardado[chat.ref] = { nodos: [].slice.call(l.childNodes), firma: firma, ult: chat.ult, arriba: l.scrollTop, abajo: l.scrollHeight - l.scrollTop - l.clientHeight < 80 };
+  }
+  /** true si ese chat ya estaba cargado y se volvió a poner. */
+  function chatReponer(ref) {
+    var g = chat.guardado[ref], l = $('chatLista');
+    if (!g) return false;
+    g.nodos.forEach(function (n) { l.appendChild(n); });
+    chat.firma = g.firma; chat.ult = g.ult;
+    if (l.querySelectorAll) [].forEach.call(l.querySelectorAll('[data-v]'), function (c) { var a = c.getAttribute('data-v'); if (videosChat[a] && !c.querySelector('video')) videoEnGlobo(c, a, ref); });   // bajó mientras estaba fuera
+    l.scrollTop = g.abajo ? l.scrollHeight : g.arriba;
+    return true;
+  }
   function chatVerLista() {
-    audioDescartar(); chat.vista = { ref: null, base: estado.ref }; chat.ref = null; chat.pide++; chat.etq = ''; chatAviso('');
+    chatGuardar(); audioDescartar(); chat.vista = { ref: null, base: estado.ref }; chat.ref = null; chat.pide++; chat.etq = ''; chatAviso('');
     $('chatTitulo').textContent = 'Chats'; $('chatAtras').hidden = true; $('chatForm').hidden = true;
     chatPintarLista(); $('chatLista').scrollTop = 0;
   }
   function chatBorr() { return BORR + 'chat|' + chat.ref; }   // lo escrito y no enviado vuelve al reabrir
   function chatAlto() { var t = $('chatTxt'); t.style.height = 'auto'; t.style.height = Math.min(132, t.scrollHeight + 2) + 'px'; }
   function chatAbrir(ref, etq) {
-    audioDescartar();
+    chatGuardar(); audioDescartar();
     var p = estado.datos.planillas.filter(function (x) { return x.ref === ref; })[0];
     chat.vista = { ref: ref, base: estado.ref }; chat.ref = ref; chat.ult = 0; chat.etq = etq; chatAviso('');
     $('chatTitulo').textContent = estado.datos.rol === 'entrenador' ? dato(p && p.nombre) : 'Tu entrenador';
     $('chatAtras').hidden = estado.datos.planillas.length < 2; $('chatForm').hidden = false;
     $('chatEtqTxt').textContent = etq; $('chatEtq').hidden = !etq;
     $('chatTxt').value = borrLeer(chatBorr()).v.t || ''; chatAlto(); chatBarra();
-    vaciar($('chatLista')); $('chatLista').appendChild(h('div', { clase: 'chatFecha', texto: 'Cargando…' }));
+    vaciar($('chatLista'));
+    if (!chatReponer(ref)) $('chatLista').appendChild(h('div', { clase: 'chatFecha', texto: 'Cargando…' }));
     chatLeer();
   }
   function chatLeer() {
@@ -6450,7 +6505,10 @@ var Evolucion = (function () {
   function chatPintar(r) {
     // Con un video andando no se repinta (lo cortaría); se hará en la próxima lectura.
     if (chat.ult > 0 && [].some.call($('chatLista').querySelectorAll ? $('chatLista').querySelectorAll('video') : [], function (v) { return !v.paused; })) return;
+    var firma = JSON.stringify([chat.ref, sinFotos(chat.ref), r.mensajes]);
+    if (firma === chat.firma) { chat.ult = r.ult || -1; return; }   // nada nuevo: no se repinta
     var l = $('chatLista'), abajo = chat.ult <= 0 || l.scrollHeight - l.scrollTop - l.clientHeight < 80, antes = '';
+    chat.firma = firma;
     var dos = function (n) { return ('0' + n).slice(-2); };
     chat.ult = r.ult || -1; vaciar(l);
     if (!r.mensajes.length) l.appendChild(h('div', { clase: 'chatFecha', texto: 'Aún no hay mensajes. Escribe el primero.' }));
@@ -6596,7 +6654,7 @@ var Evolucion = (function () {
   }
   function chatCerrar() {
     var p = $('chatPanel');
-    chatCallar(); audioDescartar(); chat.abierto = false; chat.pide++; chat.ref = null;
+    chatCallar(); chatGuardar(); audioDescartar(); chat.abierto = false; chat.pide++; chat.ref = null;
     if (p.hidden) return;
     p.classList.add('cerrando');   // vuelve a su botón y recién se esconde
     var fin = function () { p.removeEventListener('animationend', fin); if (p.classList.contains('cerrando')) { p.classList.remove('cerrando'); p.hidden = true; } };
