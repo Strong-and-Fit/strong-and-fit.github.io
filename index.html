@@ -100,7 +100,7 @@
   .redondo.iniciales { background: #1f3f63; color: #fff; font-weight: 700; font-size: 18px; } .redondo.nuevo { background: none; border: 1px dashed var(--suave); color: var(--texto); box-sizing: border-box; }
   .cambiar .ico { width: 19px; height: 19px; stroke: currentColor; display: block; margin: auto; }
   .menuGrupos .conIco .ico { width: 24px; height: 24px; margin: 0 6px; } .menuGrupos .rojo, .menuGrupos .rojo .ico { color: #ff7a73; stroke: currentColor; }
-  .descCaja button.primario.rojo { opacity: 1; background: var(--luz), #b3322c; } .campoMenu { display: block; margin: 8px 0 14px; } .campoMenu > span { display: block; margin-bottom: 6px; } .campoMenu input { width: 100%; box-sizing: border-box; }
+  .descCaja button.primario.rojo { opacity: 1; background: var(--luz), #b3322c; color: #fff; } .campoMenu { display: block; margin: 8px 0 14px; } .campoMenu > span { display: block; margin-bottom: 6px; } .campoMenu input { width: 100%; box-sizing: border-box; }
   .filaMov { display: flex; align-items: center; gap: 8px; } .filaMov select { flex: 1; min-width: 0; } .infoMov { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 50%; color: var(--texto); background: none; border: 1px solid var(--borde); }
   .infoMov .ico { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } .ayudaMov { margin-top: 8px; font-size: 15px; } .ayudaMov p { margin: 6px 0; } .descCaja .ayudaMov strong { display: inline; padding: 0; font-size: inherit; }
   .fDep { display: flex; align-items: center; gap: 8px; } .lista .fDep button:first-child { flex: 1; min-width: 0; }
@@ -547,14 +547,13 @@
   .tarjeta, details.grupo, .resumenHoy, .semana { background: var(--relieve); border-color: var(--borde); box-shadow: var(--sombra); }
   .tarjetaProg, details.grupo .tarjetaProg { background: linear-gradient(160deg, #1a3150 0%, #0f1f33 100%); border-color: var(--borde);
     box-shadow: 0 3px 10px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .06); }
-  /* Botones con volumen: azul profundo y letra blanca; el secundario, de cristal */
-  button.primario { background: var(--luz), #1f5aa8; color: #fff; border: 1px solid rgba(255, 255, 255, .16); border-radius: 999px; box-shadow: var(--canto); text-shadow: 0 1px 1px rgba(0, 0, 0, .25); }
+  /* Botones con volumen: el azul de «Iniciar sesión» con letra negra (2026-12-30); el secundario, de cristal */
+  button.primario { background: var(--luz), var(--acento); color: var(--acento-texto); border: 1px solid rgba(255, 255, 255, .18); border-radius: 999px; box-shadow: var(--canto); }
   button.primario.segundo { background: var(--cristal); color: var(--texto); border: 1px solid rgba(255, 255, 255, .16); }
   button.primario:active { transform: translateY(1px); box-shadow: 0 2px 6px rgba(0, 0, 0, .4), inset 0 1px 0 rgba(255, 255, 255, .15); }
-  /* Inicio de sesión y registro; «Iniciar sesión» en el azul del audio con letra negra */
+  /* Inicio de sesión y registro */
   #pLogin button.primario, #pClave button.primario { border-color: rgba(255, 255, 255, .18); }
   #pLogin button.primario.segundo { border: 1px solid var(--filo); }
-  #pLogin button.primario:not(.segundo) { background: var(--luz), var(--acento); color: var(--acento-texto); text-shadow: none; }
   /* Botones de cristal */
   .fecha button, .fechaSel, .vista, .botonesFila button, .escala button, .cambiar, .masSerie, .lista li button {
     background: var(--cristal); border: 1px solid var(--filo); box-shadow: var(--canto); -webkit-backdrop-filter: blur(14px) saturate(170%); backdrop-filter: blur(14px) saturate(170%); }
