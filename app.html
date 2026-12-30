@@ -316,6 +316,13 @@
   .politica table { width: 100%; border-collapse: collapse; margin: 0 0 10px; font-size: 15px; } .politica th, .politica td { text-align: left; vertical-align: top; padding: 8px 6px; border-top: 1px solid var(--borde); overflow-wrap: break-word; } .politica td:first-child { width: 34%; }
   .casilla { align-items: flex-start; line-height: 1.4; margin: 6px 0; } .casilla small { display: block; color: var(--suave); margin-bottom: 2px; }
   .privBloque .primario + .primario, .menuDe .primario + .primario, .grupo .primario + .primario { margin-top: 14px; }
+  .recorte { position: fixed; inset: 0; z-index: 130; display: flex; flex-direction: column; justify-content: space-between; align-items: center; overflow: hidden; background: #000; color: #fff; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .recorte .titulo { position: relative; z-index: 1; padding: calc(18px + env(safe-area-inset-top)) 12px 10px; font-weight: 600; }
+  .recorte .marco { position: relative; flex: none; width: min(100vw, 100dvh - 170px); aspect-ratio: 1; }
+  .recorte img { position: absolute; top: 0; left: 0; max-width: none; transform-origin: 0 0; -webkit-touch-callout: none; }
+  .recorte .aroRecorte { position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .6); pointer-events: none; }
+  .recorte .pie { position: relative; z-index: 1; display: flex; justify-content: space-between; box-sizing: border-box; width: 100%; padding: 12px 20px calc(18px + env(safe-area-inset-bottom)); }
+  .recorte .pie button { width: auto; margin: 0; padding: 10px 4px; border: 0; background: none; color: #fff; font-size: 17px; }
   .firmaGrande { position: fixed; inset: 0; z-index: 120; overflow: hidden; background: #0b1a2e; touch-action: none; }
   .firmaGrande > div { position: absolute; top: 0; left: 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; height: 100%; padding: 12px max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); --an: 100vw; --al: 100dvh; }
   .firmaGrande .firma { flex: none; width: min(calc(var(--an) - 170px), calc((var(--al) - 24px) * 640 / 340)); }
@@ -1884,7 +1891,7 @@ var Evolucion = (function () {
     if (d) {
       var red = d.foto ? h('span', { clase: 'redondo' }, [h('img', { clase: 'foto', src: 'data:image/jpeg;base64,' + d.foto, alt: 'Tu foto' })]) : redondoDep({ nombre: d.nombre });
       var cab = h('div', { clase: 'perfilCab' }, [red, h('div', { clase: 'nombre', texto: d.nombre }), privBoton(d.foto ? 'Cambiar foto' : 'Poner una foto', 'enlace', function () {
-        elegirFoto(function (file) { achicarFoto(file, 320).then(function (b64) { guardar(['portalPerfilFoto', b64]); }, function () { aviso('No se pudo leer esa foto.', 'error'); }); }, 'image/*');
+        elegirFoto(function (file) { recortarFoto(file).then(function (b64) { if (b64) guardar(['portalPerfilFoto', b64]); }, function () { aviso('No se pudo leer esa foto.', 'error'); }); }, 'image/*');
       })]);
       if (d.foto) cab.appendChild(privSeguro('Quitar foto', '¿Quitar? Toca otra vez', 'enlace', function () { guardar(['portalPerfilFoto', '']); }));
       c.appendChild(cab);
@@ -2250,7 +2257,7 @@ var Evolucion = (function () {
         m.paso(t, [h('p', { texto: texto }), b, no]);
       },
       foto: function (args) { cerrar(); elegirFoto(function (file) {
-        achicarFoto(file, 320).then(function (b64) { m.guardar(args.concat(b64)); }, function () { aviso('No se pudo leer esa foto.', 'error'); });
+        recortarFoto(file).then(function (b64) { if (b64) m.guardar(args.concat(b64)); }, function () { aviso('No se pudo leer esa foto.', 'error'); });
       }, 'image/*'); }
     };
     return m;
@@ -6379,15 +6386,13 @@ var Evolucion = (function () {
     i.click();
   }
   /** Achica a 1920 px y entrega {b64} en JPEG. */
-  /** lado: foto cuadrada de ese tamaño, recortada al centro (lista «Deportistas»). */
-  function achicarFoto(file, lado) {
+  function achicarFoto(file) {
     return new Promise(function (ok, mal) {
       var url = URL.createObjectURL(file), im = new Image();
       im.onload = function () {
         var k = Math.min(1, 1920 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
         c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
-        if (lado) { var q = Math.min(im.naturalWidth, im.naturalHeight); c.width = c.height = lado; c.getContext('2d').drawImage(im, (im.naturalWidth - q) / 2, (im.naturalHeight - q) / 2, q, q, 0, 0, lado, lado); }
-        else c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
         URL.revokeObjectURL(url);
         c.toBlob(function (b) {
           if (!b) { mal(new Error('foto')); return; }
@@ -6395,6 +6400,57 @@ var Evolucion = (function () {
         }, 'image/jpeg', 0.85);
       };
       im.onerror = function () { URL.revokeObjectURL(url); mal(new Error('foto')); };
+      im.src = url;
+    });
+  }
+  /** Foto de perfil: se mueve con un dedo y se agranda con dos dentro del círculo. Entrega el cuadrado de 320 px en JPEG (b64), o null si se cancela. */
+  function recortarFoto(file) {
+    return new Promise(function (ok, mal) {
+      var url = URL.createObjectURL(file), im = h('img', { alt: 'Foto elegida', draggable: 'false' });
+      im.onerror = function () { URL.revokeObjectURL(url); mal(new Error('foto')); };
+      im.onload = function () {
+        var no = h('button', { type: 'button', texto: 'Cancelar' }), si = h('button', { type: 'button', texto: 'Seleccionar' });
+        var marco = h('div', { clase: 'marco' }, [im, h('span', { clase: 'aroRecorte' })]);
+        var capa = h('div', { clase: 'recorte', role: 'dialog', 'aria-label': 'Mover y redimensionar' }, [
+          h('div', { clase: 'titulo', texto: 'Mover y redimensionar' }), marco, h('div', { clase: 'pie' }, [no, si])]);
+        document.body.appendChild(capa);
+        var lado = marco.clientWidth, an = im.naturalWidth, al = im.naturalHeight, min = lado / Math.min(an, al);
+        var z = min, x = (lado - an * z) / 2, y = (lado - al * z) / 2, dedos = {};
+        var pintar = function () {   // la foto siempre cubre el círculo
+          x = Math.min(0, Math.max(lado - an * z, x)); y = Math.min(0, Math.max(lado - al * z, y));
+          im.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + z + ')';
+        };
+        var escalar = function (f, px, py) {   // el punto (px, py) del marco queda quieto
+          var n = Math.min(min * 8, Math.max(min, z * f)); x = px - (px - x) * n / z; y = py - (py - y) * n / z; z = n;
+        };
+        var centro = function () {
+          var p = Object.keys(dedos).slice(0, 2).map(function (k) { return dedos[k]; }), a = p[0], b = p[1] || p[0];
+          return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y), n: p.length };
+        };
+        var punto = function (ev) { var r = marco.getBoundingClientRect(); return { x: ev.clientX - r.left, y: ev.clientY - r.top }; };
+        var soltar = function (ev) { delete dedos[ev.pointerId]; };
+        capa.addEventListener('pointerdown', function (ev) {
+          if (ev.target.tagName === 'BUTTON') return;
+          dedos[ev.pointerId] = punto(ev); try { capa.setPointerCapture(ev.pointerId); } catch (e) {}
+        });
+        capa.addEventListener('pointermove', function (ev) {
+          if (!dedos[ev.pointerId]) return;
+          var a = centro(); dedos[ev.pointerId] = punto(ev); var b = centro();
+          x += b.x - a.x; y += b.y - a.y;
+          if (b.n > 1 && a.d > 0) escalar(b.d / a.d, b.x, b.y);
+          pintar();
+        });
+        capa.addEventListener('pointerup', soltar); capa.addEventListener('pointercancel', soltar);
+        capa.addEventListener('wheel', function (ev) { ev.preventDefault(); var p = punto(ev); escalar(Math.exp(-ev.deltaY / 500), p.x, p.y); pintar(); }, { passive: false });
+        var cerrar = function (b64) { capa.remove(); URL.revokeObjectURL(url); ok(b64); };
+        no.addEventListener('click', function () { cerrar(null); });
+        si.addEventListener('click', function () {
+          var c = document.createElement('canvas'); c.width = c.height = 320;
+          c.getContext('2d').drawImage(im, -x / z, -y / z, lado / z, lado / z, 0, 0, 320, 320);
+          cerrar(c.toDataURL('image/jpeg', 0.85).split(',')[1]);
+        });
+        pintar();
+      };
       im.src = url;
     });
   }
