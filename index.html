@@ -178,6 +178,8 @@
   /* En azul (el chat y el cronómetro en 0:00), los dos con la misma transparencia; «.listo» a secas pintaba un borde verde. */
   .chatBtn, .descPill.listo { background: var(--luz), rgba(74, 163, 255, .68); color: var(--acento-texto); -webkit-backdrop-filter: blur(3px) saturate(170%); backdrop-filter: blur(3px) saturate(170%); }
   .descPill[hidden] { display: none; }
+  /* Detenido es solo de la sesión: deslizando no se muestra (2026-12-29). */
+  body.deslizando .descPill:not(.corre):not(.listo) { visibility: hidden; }
   .descPill .aro { width: 30px; height: 30px; flex: none; fill: none; stroke-width: 3.5; }
   .descPill .aro circle { stroke: #5b6b80; }
   .descPill .aro .arco { stroke: var(--acento); stroke-dasharray: 100; transition: stroke-dashoffset .25s linear; }
@@ -4261,9 +4263,12 @@ var Evolucion = (function () {
   function abrirProgreso() { mostrar('pProgreso'); progCargar(); }
   function progCargar() {
     progMostrarTodas = false; $('btnEvolucion').hidden = estado.datos.rol !== 'entrenador';
+    var ref = estado.ref, nv = navN, lista = seccionLista('portalMiProgreso', ref);
+    // Ya leído: se pinta al tiro. Vaciar y pintar después dejaba la página corta un instante y saltaba arriba al deslizar seguido (2026-12-29).
+    if (lista) { progPintar(seccion[secClave('portalMiProgreso', ref)].r); return; }
     var cont = $('progTarjetas'); vaciar(cont); $('progNota').textContent = 'Cargando...'; $('btnVerTodos').hidden = true;
-    var ref = estado.ref, nv = navN, lista = seccionLista('portalMiProgreso', ref), pedido = pedirSeccion('portalMiProgreso', ref);
-    (lista ? pedido : conCarga('Cargando tu progreso…', pedido)).then(function (r) {
+    var pedido = pedirSeccion('portalMiProgreso', ref);
+    conCarga('Cargando tu progreso…', pedido).then(function (r) {
       if (estado.ref !== ref || nv !== navN) return;
       if (!revisar(r)) { $('progNota').textContent = ''; return; }
       progPintar(r);
