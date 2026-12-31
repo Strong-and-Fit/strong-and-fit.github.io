@@ -627,7 +627,7 @@
   .planPista > span { position: absolute; }
   .planNum { top: 4px; padding-left: 2px; font-size: 11px; color: var(--suave); }
   .planBarra { top: 5px; bottom: 5px; overflow: hidden; padding: 0 6px; border-radius: 9px; font-size: 12px; font-weight: 600; line-height: 30px; white-space: nowrap; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25); }
-  .planDesc { top: 5px; bottom: 5px; background: repeating-linear-gradient(45deg, rgba(0, 0, 0, .4) 0 4px, transparent 4px 8px); }
+  .planDesc { top: 5px; bottom: 5px; pointer-events: none; background: repeating-linear-gradient(45deg, rgba(0, 0, 0, .4) 0 4px, transparent 4px 8px); }
   .planComp { top: 9px; font-size: 13px; text-align: center; }
   .planCol { bottom: 0; border-radius: 3px 3px 0 0; background: var(--acento); }
   .planCol.eq { background: #6b46c1; } .planCol.pos { background: #35b579; } .planCol.neg { background: #e0a526; border-radius: 0 0 3px 3px; }
@@ -644,6 +644,27 @@
   .planSes { display: flex; flex-direction: column; border-left: 3px solid var(--borde); padding-left: 8px; }
   .planSes small { opacity: .75; }
   .planSes.hecha { border-left-color: #35b579; } .planSes.incompleta { border-left-color: #e0a526; } .planSes.sin, .planSes.no { border-left-color: #e86f8a; } .planSes.plan { border-left-color: var(--acento); }
+  /* «Planificar», entrega 2: edición. */
+  .planZoom { flex-wrap: wrap; }
+  .planZoom button:disabled, .planZoom button.pedSi:disabled { opacity: .35; }
+  .planZoom button.pedSi { background: var(--acento); color: var(--acento-texto); font-weight: 700; }
+  .planBarra.elegida { outline: 2px solid #fff; outline-offset: -2px; }
+  .planBarra.libre { line-height: 28px; color: var(--suave); border: 1px dashed var(--suave); box-shadow: none; }
+  .pedAsa { position: absolute; top: 0; right: 0; bottom: 0; width: 20px; background: rgba(255, 255, 255, .35); cursor: ew-resize; touch-action: none; }
+  .pedAsa::after { content: ''; position: absolute; top: 7px; bottom: 7px; left: 9px; width: 2px; background: rgba(0, 0, 0, .65); }
+  .planLienzo > .pedVelo { position: absolute; top: 24px; bottom: 0; background: rgba(0, 0, 0, .34); pointer-events: none; }
+  .pedCampo { display: block; margin: 8px 0; font-size: 13px; color: var(--suave); }
+  .pedCampo input, .pedCampo select { width: 100%; box-sizing: border-box; margin-top: 4px; }
+  .pedLinea { display: flex; gap: 10px; align-items: center; margin: 10px 0; font-size: 14px; }
+  .pedColores { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0; }
+  .pedColor { width: 34px; height: 34px; padding: 0; border: 1px solid rgba(255, 255, 255, .3); border-radius: 50%; }
+  .pedColor[aria-pressed=true] { outline: 3px solid #fff; outline-offset: 1px; } .pedColor:disabled { opacity: .35; }
+  .pedDim { display: flex; align-items: center; gap: 6px; padding: 6px 0; border-top: 1px solid var(--borde); font-size: 14px; }
+  .pedDim > span:first-child { flex: 1; min-width: 0; }
+  .pedDim button { min-width: 38px; min-height: 36px; padding: 0 10px; border: 1px solid rgba(255, 255, 255, .18); border-radius: 999px; background: var(--cristal); color: var(--texto); font: inherit; }
+  .pedDim button[aria-pressed=true] { background: var(--acento); color: var(--acento-texto); font-weight: 700; }
+  .pedDim button:disabled { opacity: .45; }
+  #pedPie { margin-top: 12px; border-top: 1px solid var(--borde); }
   .planTabla { width: 100%; border-collapse: collapse; font-size: 14px; }
   .planTabla th, .planTabla td { padding: 6px 4px; text-align: left; border-bottom: 1px solid var(--borde); }
   /* Todo lo azul relleno es de vidrio, como el botón flotante del chat (2026-12-30). */
@@ -1498,7 +1519,7 @@ var Evolucion = (function () {
   function llamar(fn) {
     var args = Array.prototype.slice.call(arguments, 1);
     // Al guardar algo, lo precargado de esa planilla deja de valer (antes y después, por si se estaba leyendo).
-    var olvida = /^portal(Guardar|Finalizar|Elegir|Agregar|Quitar)/.test(fn) ? function () { olvidarSecciones(args[1]); }
+    var olvida = /^portal(Guardar|Finalizar|Elegir|Agregar|Quitar|PlanAplicar|PlanDeshacer)/.test(fn) ? function () { olvidarSecciones(args[1]); }
       : /^portalNutricion(Responder|GuardarPlan|Config|Agregar)/.test(fn) ? function () { olvidarNutricion(args[1]); } : function () {};
     olvida();
     return new Promise(function (ok, mal) {
@@ -3247,11 +3268,12 @@ var Evolucion = (function () {
       var bt = h('button', { type: 'button', texto: z[1], 'data-zoom': z[0], 'aria-pressed': String(plan.zoom === z[0]) });
       bt.addEventListener('click', function () {
         plan.zoom = z[0];
-        [].forEach.call(zooms.children, function (x) { x.setAttribute('aria-pressed', String(x.getAttribute('data-zoom') === z[0])); });
+        [].forEach.call(zooms.querySelectorAll('[data-zoom]'), function (x) { x.setAttribute('aria-pressed', String(x.getAttribute('data-zoom') === z[0])); });
         planLinea(); planVer();
       });
       return bt;
     }));
+    var ed = h('button', { type: 'button', clase: 'pedSi', texto: 'Editar' }); ed.addEventListener('click', pedAbrir); zooms.appendChild(ed);
     caja.appendChild(zooms);
     caja.appendChild(h('div', { id: 'planEditor', clase: 'planEditor' }));
     caja.appendChild(h('div', { id: 'planDetalle' }));
@@ -3383,6 +3405,296 @@ var Evolucion = (function () {
         [h('span', { clase: 'planFecha', texto: LETRAS_SEM[k] + ' ' + f.slice(8) }), h('span', { clase: 'planLista' }, lineas.length ? lineas : [h('span', { clase: 'suave', texto: '—' })])]);
       bt.addEventListener('click', function () { planDia(f); });
       caja.appendChild(bt);
+    });
+  }
+  /* ---------- «Planificar», entrega 2: estirar bloques (PortalPlanEditar.gs). Borrador en el teléfono hasta «Aplicar». ---------- */
+  var ped = null;
+  var PED_COL = { Azul: 0, Verde: 1, Naranjo: 2, Morado: 3, Turquesa: 4, Rojo: 5, Amarillo: 6, Rosado: 7 };
+  var PED_PX = { ano: 0, meso: 26, sem: 56 };
+  function pedCopia(x) { return JSON.parse(JSON.stringify(x)); }
+  function pedAbrir() {
+    var ref = estado.ref, nv = navN;
+    conCarga('Cargando…', llamar('portalPlanEdicion', estado.token, ref)).then(function (r) {
+      if (estado.ref !== ref || $('pPlan').hidden || nv !== navN || !revisar(r)) return;
+      if (!r.ok) { aviso(r.error || 'No se pudo cargar.', 'error'); return; }
+      pedEmpezar(ref, r.datos);
+    }, function () { aviso('Sin conexión. Intenta de nuevo.', 'error'); });
+  }
+  function pedEmpezar(ref, d) {
+    var sem = Math.max(1, Math.min(52, d.hoy + 1));
+    ped = { ref: ref, d: d, mesos: pedCopia(d.mesos), enf: {}, comp: pedCopia(d.comp), sem: sem, sel: 0, zoom: ped ? ped.zoom : 'meso', pest: 'meso', todo: false, resumen: false, salir: false, ocupado: false };
+    var i = pedMesoDe(Math.min(52, Math.max(1, d.hoy)));
+    ped.sel = i < 0 ? Math.max(0, ped.mesos.length - 1) : i;
+    pedMontar(); pedPintar(); pedVer();
+  }
+  function pedIni(l, i) { return l.slice(0, i).reduce(function (a, m) { return a + m.s; }, 0); }
+  function pedTotal() { return pedIni(ped.mesos, ped.mesos.length); }
+  function pedMesoDe(w) { for (var i = 0, a = 0; i < ped.mesos.length; i++) { if (w > a && w <= a + ped.mesos[i].s) return i; a += ped.mesos[i].s; } return -1; }
+  function pedCerrado(i) { return pedIni(ped.mesos, i) + ped.mesos[i].s <= ped.d.hoy; }
+  function pedEnCurso(i) { return pedIni(ped.mesos, i) < ped.d.hoy && !pedCerrado(i); }
+  function pedMinimo(i) { return Math.max(1, ped.d.hoy - pedIni(ped.mesos, i) + (pedEnCurso(i) && ped.mesos[i].d ? 1 : 0)); }
+  function pedMaximo(i) { var sig = ped.mesos[i + 1]; return Math.min(6, ped.mesos[i].s + (sig ? sig.s - 1 : 52 - pedTotal())); }
+  /* La siguiente cede o recibe las semanas: lo que viene después no se mueve. */
+  function pedLargo(i, nuevo) {
+    if (pedCerrado(i)) return;
+    var m = ped.mesos, d = Math.max(pedMinimo(i), Math.min(pedMaximo(i), nuevo)) - m[i].s;
+    if (m[i + 1]) m[i + 1].s -= d;
+    m[i].s += d;
+  }
+  /* La misma regla que pedOrigen_ del servidor: de qué semana vieja sale cada semana nueva (0 = vacía). */
+  function pedOrigen(viejos, nuevos, hoy, especial) {
+    var src = [], w, a = 0, b = 0;
+    for (w = 0; w <= 52; w++) src.push(w);
+    nuevos.forEach(function (m, i) {
+      var v = viejos[i];
+      if (v) {
+        var l = [], k, j;
+        for (k = 1; k <= v.s; k++) l.push(a + k);
+        var cola = v.d && v.s >= 2 ? [l.pop()] : [];
+        while (l.length > 1 && especial && especial[l[l.length - 1]]) cola.unshift(l.pop());
+        var faltan = m.s - l.length - cola.length;
+        if (faltan > 0) { var copia = l.length ? l[l.length - 1] : cola[0]; for (k = 0; k < faltan; k++) l.push(copia); }
+        else for (k = 0, j = l.length - 1; k < -faltan && j >= 0; j--) if (l[j] > hoy) { l.splice(j, 1); k++; }
+        l.concat(cola).slice(0, m.s).forEach(function (o, x) { src[b + x + 1] = o; });
+        a += v.s;
+      } else for (var n = 1; n <= m.s; n++) if (b + n <= pedIni(viejos, viejos.length)) src[b + n] = 0;
+      b += m.s;
+    });
+    for (w = pedIni(nuevos, nuevos.length) + 1; w <= pedIni(viejos, viejos.length); w++) src[w] = 0;
+    for (w = 1; w <= Math.min(hoy, 52); w++) src[w] = w;
+    return src;
+  }
+  function pedEnfDe(w, src) {
+    var base = src[w] ? ped.d.enf[src[w] - 1] : [], e = ped.enf[w] || {};
+    return ped.d.dims.map(function (x, j) { return e[j] !== undefined ? e[j] : base[j] || 0; });
+  }
+  function pedSemanas(n) { return n + (n === 1 ? ' semana' : ' semanas'); }
+  function pedNombre(m, i) { return m.n || 'Meso ' + (i + 1); }
+  function pedCambios() {
+    var d = ped.d, l = [], n = Math.max(d.mesos.length, ped.mesos.length);
+    for (var i = 0; i < n; i++) {
+      var x = d.mesos[i], y = ped.mesos[i], t = 'Meso ' + (i + 1);
+      if (!x) { l.push(t + ': nuevo, «' + pedNombre(y, i) + '», ' + pedSemanas(y.s)); continue; }
+      if (!y) { l.push(t + ': se quita («' + pedNombre(x, i) + '»). Lo planificado en esas semanas se borra (se puede deshacer).'); continue; }
+      if (x.s !== y.s) { l.push(t + ' (' + pedNombre(y, i) + '): ' + x.s + ' → ' + pedSemanas(y.s) + '. ' + (y.s > x.s ? 'Las semanas nuevas copian la última de carga y van antes de la descarga.' : 'Se quitan sus últimas semanas de carga (se puede deshacer).')); }
+      if (x.n !== y.n) l.push(t + ': nombre «' + x.n + '» → «' + y.n + '»');
+      if (x.f !== y.f) l.push(t + ': fase ' + (x.f || '—') + ' → ' + y.f);
+      if (x.d !== y.d) l.push(t + ': ' + (y.d ? 'con' : 'sin') + ' descarga al final');
+      if (x.c !== y.c) l.push(t + ': otro color');
+      if (x.o !== y.o) l.push(t + ': objetivo «' + y.o + '»');
+      if (x.m !== y.m) l.push(t + ': modelo ' + (x.m || '—') + ' → ' + y.m);
+    }
+    Object.keys(ped.enf).forEach(function (w) {
+      var src = pedOrigen(d.mesos, ped.mesos, d.hoy, d.especial), base = src[w] ? d.enf[src[w] - 1] : [];
+      var t = Object.keys(ped.enf[w]).filter(function (j) { return ped.enf[w][j] !== (base[j] || 0); }).map(function (j) { return d.dims[j] + ' ' + (base[j] || 0) + ' → ' + ped.enf[w][j]; });
+      if (t.length) l.push('Énfasis semana ' + w + ': ' + t.join(', '));
+    });
+    ped.comp.forEach(function (c) {
+      var v = d.comp.filter(function (x) { return x.i === c.i; })[0];
+      if (!v) l.push('Competencia nueva: ' + c.n + ', ' + fechaCorta(c.dia) + ', importancia ' + c.imp);
+      else if (v.n !== c.n || v.dia !== c.dia || v.imp !== c.imp) l.push('Competencia «' + v.n + '»: ' + c.n + ', ' + fechaCorta(c.dia) + ', importancia ' + c.imp);
+    });
+    d.comp.forEach(function (v) { if (!ped.comp.some(function (c) { return c.i === v.i; })) l.push('Competencia borrada: ' + v.n); });
+    return l;
+  }
+  function pedBoton(texto, fn, clase, no) {
+    var b = h('button', { type: 'button', texto: texto, clase: clase || '' });
+    b.disabled = !!no || ped.ocupado; b.addEventListener('click', fn); return b;
+  }
+  function pedMontar() {
+    var caja = $('planCaja'); vaciar(caja);
+    ['pedArriba', 'pedLinea', 'pedTabs', 'pedPanel', 'pedPie'].forEach(function (id) { caja.appendChild(h('div', { id: id })); });
+    $('pedLinea').appendChild(h('div', { clase: 'planEditor' }, [h('div', { clase: 'planRot', id: 'pedRot' }), h('div', { clase: 'planDesliza', id: 'pedDesliza' }, [h('div', { clase: 'planLienzo', id: 'pedLienzo' })])]));
+    $('pedLienzo').addEventListener('click', function (ev) {
+      var px = +this.getAttribute('data-px'), w = Math.max(1, Math.min(52, Math.ceil((ev.clientX - this.getBoundingClientRect().left) / px))), i = pedMesoDe(w);
+      ped.sem = w; if (i >= 0) ped.sel = i; pedPintar();
+    });
+  }
+  function pedSalir() { ped = null; planAbrir(); }
+  function pedPintar() {
+    var d = ped.d, arriba = $('pedArriba'), n = pedCambios().length;
+    vaciar(arriba);
+    arriba.appendChild(h('div', { clase: 'planZoom' }, [pedBoton(ped.salir ? '¿Salir sin aplicar? Toca otra vez' : '‹ Ver', function () { if (n && !ped.salir) { ped.salir = true; pedPintar(); } else pedSalir(); })]
+      .concat([['ano', 'Año'], ['meso', 'Mesociclo'], ['sem', 'Semana']].map(function (z) {
+        var b = pedBoton(z[1], function () { ped.zoom = z[0]; pedPintar(); pedVer(); }); b.setAttribute('aria-pressed', String(ped.zoom === z[0])); return b;
+      }))));
+    arriba.appendChild(h('p', { clase: 'suave', texto: 'Semanas asignadas: ' + pedTotal() + ' de 52. Toca una barra o arrastra su borde claro.' }));
+    pedLinea();
+    var tabs = $('pedTabs'); vaciar(tabs);
+    tabs.appendChild(h('div', { clase: 'planZoom' }, [['meso', 'Mesociclo'], ['enf', 'Énfasis'], ['comp', 'Competencias']].map(function (t) {
+      var b = pedBoton(t[1], function () { ped.pest = t[0]; pedPintar(); }); b.setAttribute('aria-pressed', String(ped.pest === t[0])); return b;
+    })));
+    var panel = $('pedPanel'); vaciar(panel);
+    ({ meso: pedPanelMeso, enf: pedPanelEnf, comp: pedPanelComp })[ped.pest](panel);
+    pedPie();
+  }
+  function pedVer() { var des = $('pedDesliza'); if (des) des.scrollLeft = Math.max(0, (ped.d.hoy - 3) * +$('pedLienzo').getAttribute('data-px')); }
+  function pedLinea() {
+    var d = ped.d, rot = $('pedRot'), L = $('pedLienzo'), des = $('pedDesliza'), antes = des.scrollLeft;
+    vaciar(rot); vaciar(L);
+    var px = PED_PX[ped.zoom] || Math.max(8, des.clientWidth / 52);
+    L.setAttribute('data-px', px); L.style.width = 52 * px + 'px';
+    var pista = function (nombre, clase) {
+      rot.appendChild(h('div', { clase: clase || '', texto: nombre }));
+      var p = h('div', { clase: 'planPista ' + (clase || '') }); L.appendChild(p); return p;
+    };
+    var pon = function (p, clase, i, ancho, texto) {
+      var e = h('span', { clase: clase, texto: texto || '' }); e.style.left = i * px + 'px'; if (ancho) e.style.width = ancho + 'px'; p.appendChild(e); return e;
+    };
+    var regla = pista('Semana', 'regla');
+    for (var w = 0; w < 52; w += px < 20 ? 4 : 1) pon(regla, 'planNum', w, 0, String(w + 1));
+    var p = pista('Mesociclos'), a = 0;
+    ped.mesos.forEach(function (m, i) {
+      var b = pon(p, 'planBarra' + (i === ped.sel ? ' elegida' : ''), a, m.s * px - 2, pedNombre(m, i) + ' · ' + m.s);
+      b.style.background = PLAN_COL[PED_COL[m.c] !== undefined ? PED_COL[m.c] : i % 8];
+      if (m.d && m.s > 1) pon(p, 'planDesc', a + m.s - 1, px);
+      b.addEventListener('click', function (ev) { ev.stopPropagation(); ped.sel = i; ped.sem = Math.max(pedIni(ped.mesos, i) + 1, Math.min(pedIni(ped.mesos, i) + ped.mesos[i].s, ped.sem)); ped.pest = 'meso'; pedPintar(); });
+      if (!pedCerrado(i) && !ped.ocupado) {
+        var asa = h('i', { clase: 'pedAsa' }); b.appendChild(asa);
+        asa.addEventListener('click', function (ev) { ev.stopPropagation(); });
+        asa.addEventListener('pointerdown', function (ev) {
+          ev.preventDefault(); ev.stopPropagation(); ped.sel = i; ped.resumen = false;
+          var x0 = ev.clientX, largos = ped.mesos.map(function (x) { return x.s; }), ultimo = largos[i];
+          var mover = function (e) {
+            var nuevo = largos[i] + Math.round((e.clientX - x0) / px);
+            if (nuevo === ultimo) return;
+            ultimo = nuevo; ped.mesos.forEach(function (x, k) { x.s = largos[k]; }); pedLargo(i, nuevo); pedPintar();
+          };
+          var fin = function () { removeEventListener('pointermove', mover); removeEventListener('pointerup', fin); removeEventListener('pointercancel', fin); };
+          addEventListener('pointermove', mover); addEventListener('pointerup', fin); addEventListener('pointercancel', fin);
+        });
+      }
+      a += m.s;
+    });
+    if (a < 52) pon(p, 'planBarra libre', a, (52 - a) * px - 2, 'Sin asignar · ' + (52 - a));
+    var pc = pista('Compet.');
+    ped.comp.forEach(function (c) { var s = Math.floor((Date.parse(c.dia) - Date.parse(d.inicio)) / 6048e5); if (s >= 0 && s < 52) pon(pc, 'planComp', s, px, '🏁'); });
+    if (d.hoy > 0) { var velo = pon(L, 'pedVelo', 0, Math.min(52, d.hoy) * px); velo.setAttribute('aria-hidden', 'true'); }
+    pon(L, 'planSel', ped.sem - 1, px);
+    des.scrollLeft = antes;
+  }
+  function pedCampo(rotulo, control) { return h('label', { clase: 'pedCampo' }, [h('span', { texto: rotulo }), control]); }
+  function pedElegir(opciones, valor, fn, no) {
+    var s = h('select', {}, opciones.map(function (o) { return h('option', { value: o, texto: o || '—' }); }));
+    s.value = valor; s.disabled = !!no || ped.ocupado; s.addEventListener('change', function () { fn(s.value); }); return s;
+  }
+  function pedCasilla(texto, puesta, fn, no) {
+    var c = h('input', { type: 'checkbox' }); c.checked = puesta; c.disabled = !!no || ped.ocupado;
+    c.addEventListener('change', function () { fn(c.checked); });
+    return h('label', { clase: 'pedLinea' }, [c, h('span', { texto: texto })]);
+  }
+  function pedPanelMeso(P) {
+    var agregar = function () {
+      var s = Math.min(4, 52 - pedTotal());
+      var nuevo = { n: 'Nuevo', s: s, f: ped.d.fases[1] || ped.d.fases[0], d: true, c: '' }, previo = ped.mesos[ped.mesos.length - 1];
+      if (ped.d.equipo) { nuevo.o = ''; nuevo.m = ped.d.modelos ? (previo && previo.m) || ped.d.modelos[0] : ''; }
+      ped.mesos.push(nuevo); ped.sel = ped.mesos.length - 1; ped.resumen = false; pedPintar();
+    };
+    var cambia = function (fn) { return function (x) { fn(x); ped.resumen = false; pedPintar(); }; };
+    var m = ped.mesos[ped.sel];
+    if (m) {
+      var i = ped.sel, a = pedIni(ped.mesos, i), no = pedCerrado(i);
+      P.appendChild(h('div', { clase: 'planNav' }, [pedBoton('−1', cambia(function () { pedLargo(i, m.s - 1); }), '', no || m.s <= pedMinimo(i)),
+        h('div', {}, [h('strong', { texto: pedSemanas(m.s) }), h('div', { clase: 'suave', texto: 'Semanas ' + (a + 1) + ' a ' + (a + m.s) + (no ? ' · ya terminó' : '') })]),
+        pedBoton('+1', cambia(function () { pedLargo(i, m.s + 1); }), '', no || m.s >= pedMaximo(i))]));
+      var nom = h('input', { type: 'text', maxlength: '40' }); nom.value = m.n; nom.disabled = no || ped.ocupado;
+      nom.addEventListener('change', function () { m.n = nom.value.trim(); ped.resumen = false; pedPintar(); });
+      P.appendChild(pedCampo('Nombre', nom));
+      var fases = ped.d.fases.indexOf(m.f) < 0 ? [m.f].concat(ped.d.fases) : ped.d.fases;
+      var fija = no || (i < ped.d.mesos.length && pedEnCurso(i));
+      P.appendChild(pedCampo('Fase', pedElegir(fases, m.f, cambia(function (x) { m.f = x; }), fija)));
+      if (ped.d.equipo) {
+        var obj = h('input', { type: 'text', maxlength: '200' }); obj.value = m.o; obj.disabled = no || ped.ocupado;
+        obj.addEventListener('change', function () { m.o = obj.value.trim(); ped.resumen = false; pedPintar(); });
+        P.appendChild(pedCampo('Objetivo', obj));
+        if (ped.d.modelos) P.appendChild(pedCampo('Modelo', pedElegir(ped.d.modelos.indexOf(m.m) < 0 ? [m.m].concat(ped.d.modelos) : ped.d.modelos, m.m, cambia(function (x) { m.m = x; }), fija)));
+      }
+      P.appendChild(pedCasilla('Última semana = descarga', m.d, cambia(function (x) { m.d = x; }), fija));
+      if (fija && !no) P.appendChild(h('p', { clase: 'suave', texto: 'Mesociclo en curso: la fase, la descarga' + (ped.d.modelos ? ' y el modelo' : '') + ' no se cambian.' }));
+      P.appendChild(h('div', { clase: 'pedColores' }, ped.d.colores.map(function (c) {
+        var b = pedBoton('', cambia(function () { m.c = c; }), 'pedColor', no);
+        b.style.background = PLAN_COL[PED_COL[c]]; b.setAttribute('aria-label', c); b.setAttribute('aria-pressed', String((m.c || ped.d.colores[i % 8]) === c)); return b;
+      })));
+    }
+    var ultimo = ped.mesos.length - 1;
+    P.appendChild(h('div', { clase: 'planZoom' }, [pedBoton('+ Mesociclo al final', agregar, '', pedTotal() >= 52 || ped.mesos.length >= 20)].concat(
+      ped.sel === ultimo && ultimo > 0 && pedIni(ped.mesos, ultimo) >= ped.d.hoy ? [pedBoton('Quitar este', cambia(function () { ped.mesos.pop(); ped.sel--; }))] : [])));
+  }
+  function pedPanelEnf(P) {
+    var d = ped.d, w = ped.sem, i = pedMesoDe(w), no = w <= d.hoy, src = pedOrigen(d.mesos, ped.mesos, d.hoy, d.especial), v = pedEnfDe(w, src);
+    var ir = function (paso, t) { return pedBoton(t, function () { ped.sem += paso; var k = pedMesoDe(ped.sem); if (k >= 0) ped.sel = k; pedPintar(); }, '', w + paso < 1 || w + paso > 52); };
+    P.appendChild(h('div', { clase: 'planNav' }, [ir(-1, '‹'), h('div', {}, [h('strong', { texto: 'Semana ' + w }), h('div', { clase: 'suave', texto: no ? 'En curso o pasada: solo se ve' : '0 no se trabaja · 3 prioridad' })]), ir(1, '›')]));
+    if (i >= 0 && !no) P.appendChild(pedCasilla('Cambiar en todas las semanas que quedan del mesociclo', ped.todo, function (x) { ped.todo = x; }));
+    d.dims.forEach(function (nombre, j) {
+      var fila = h('div', { clase: 'pedDim' }, [h('span', { texto: nombre })]);
+      [0, 1, 2, 3].forEach(function (x) {
+        var b = pedBoton(String(x), function () {
+          var desde = w, hasta = w;
+          if (ped.todo && i >= 0) { desde = Math.max(d.hoy + 1, pedIni(ped.mesos, i) + 1); hasta = pedIni(ped.mesos, i) + ped.mesos[i].s; }
+          for (var s = desde; s <= hasta; s++) (ped.enf[s] = ped.enf[s] || {})[j] = x;
+          ped.resumen = false; pedPintar();
+        }, '', no);
+        b.setAttribute('aria-pressed', String(v[j] === x)); fila.appendChild(b);
+      });
+      P.appendChild(fila);
+    });
+  }
+  function pedPanelComp(P) {
+    var d = ped.d, semDe = function (iso) { return Math.floor((Date.parse(iso) - Date.parse(d.inicio)) / 6048e5) + 1; };
+    var forma = h('div', {});
+    var editar = function (c) {
+      vaciar(forma);
+      var f = h('input', { type: 'date', min: sumarDias(d.inicio, d.hoy * 7), max: sumarDias(d.inicio, 363) }); f.value = c ? c.dia : '';
+      var nom = h('input', { type: 'text', maxlength: '60' }); nom.value = c ? c.n : '';
+      var imp = pedElegir(['1', '2', '3', '4', '5'], String(c && c.imp || 3), function () {});
+      [pedCampo('Fecha', f), pedCampo('Nombre', nom), pedCampo(d.equipo ? 'Importancia (5 = pico, 4 = secundaria)' : 'Importancia (4 o 5 = pico)', imp)].forEach(function (x) { forma.appendChild(x); });
+      forma.appendChild(h('div', { clase: 'planZoom' }, [pedBoton('Cancelar', function () { pedPintar(); }),
+        pedBoton('Listo', function () {
+          if (!nom.value.trim() || !f.value || semDe(f.value) <= d.hoy || semDe(f.value) > 52) { aviso('Pon un nombre y una fecha de una semana futura del plan.', 'error'); return; }
+          var nuevo = { i: c ? c.i : null, dia: f.value, sem: semDe(f.value), n: nom.value.trim(), imp: +imp.value };
+          if (c) ped.comp[ped.comp.indexOf(c)] = nuevo; else ped.comp.push(nuevo);
+          ped.resumen = false; pedPintar();
+        })].concat(c ? [pedBoton('Borrar', function () { ped.comp.splice(ped.comp.indexOf(c), 1); ped.resumen = false; pedPintar(); })] : [])));
+      f.focus();
+    };
+    ped.comp.slice().sort(function (a, b) { return a.dia < b.dia ? -1 : 1; }).forEach(function (c) {
+      var pasada = semDe(c.dia) <= d.hoy;
+      P.appendChild(h('div', { clase: 'pedDim' }, [h('span', { texto: fechaCorta(c.dia) + ' · ' + c.n + ' · importancia ' + c.imp + (c.imp >= (d.equipo ? 5 : 4) ? ' (pico)' : d.equipo && c.imp === 4 ? ' (secundaria)' : '') }),
+        pasada ? h('span', { clase: 'suave', texto: 'pasada' }) : pedBoton('Editar', function () { editar(c); })]));
+    });
+    P.appendChild(h('div', { clase: 'planZoom' }, [pedBoton('+ Competencia', function () { editar(null); }, '', ped.comp.length >= d.maxComp)]));
+    P.appendChild(forma);
+  }
+  function pedPie() {
+    var pie = $('pedPie'), l = pedCambios(); vaciar(pie);
+    if (ped.resumen && l.length) {
+      pie.appendChild(h('h3', { texto: 'Se va a escribir en la planilla' }));
+      l.forEach(function (t) { pie.appendChild(h('p', { clase: 'planDato', texto: '• ' + t })); });
+      if (ped.mesos.map(function (m) { return m.s; }).join() !== ped.d.mesos.map(function (m) { return m.s; }).join()) pie.appendChild(h('p', { clase: 'suave', texto: ped.d.equipo ? 'Énfasis, microciclo, objetivo de la semana, días y tareas se mueven con su semana. Las competencias quedan en su fecha.' : 'Ejercicios, énfasis, RIR, %1RM y notas se mueven con su semana.' }));
+      pie.appendChild(h('p', { clase: 'planAviso', texto: 'La semana en curso y las pasadas no se tocan. Puede tardar hasta 30 segundos.' }));
+      pie.appendChild(h('div', { clase: 'planZoom' }, [pedBoton('Cancelar', function () { ped.resumen = false; pedPintar(); }),
+        pedBoton('Aplicar', function () { pedEnviar('Aplicando…', ['portalPlanAplicar', estado.token, ped.ref, { mesos: ped.mesos, enf: ped.enf, comp: ped.comp }, ped.d.sello]); })]));
+      return;
+    }
+    pie.appendChild(h('p', { clase: 'suave', texto: l.length ? l.length + (l.length === 1 ? ' cambio sin aplicar' : ' cambios sin aplicar') : 'Sin cambios' }));
+    pie.appendChild(h('div', { clase: 'planZoom' }, [pedBoton('Descartar', function () { pedEmpezar(ped.ref, ped.d); }, '', !l.length),
+      pedBoton(ped.deshacer ? '¿Deshacer? Toca otra vez' : 'Deshacer', function () {
+        if (!ped.deshacer) { ped.deshacer = true; pedPintar(); return; }
+        ped.deshacer = false; pedEnviar('Deshaciendo…', ['portalPlanDeshacer', estado.token, ped.ref]);
+      }, '', !ped.d.deshacer || !!l.length),
+      pedBoton('Revisar y aplicar', function () { ped.resumen = true; pedPintar(); }, 'pedSi', !l.length)]));
+  }
+  function pedEnviar(txt, args) {
+    var ref = ped.ref, mio = ped;
+    ped.ocupado = true; pedPintar();
+    conCarga(txt, llamar.apply(null, args)).then(function (r) {
+      mio.ocupado = false;
+      if (ped !== mio || estado.ref !== ref || $('pPlan').hidden || !revisar(r)) return;
+      if (!r.ok) { aviso(r.error || 'No se pudo guardar.', 'error'); pedPintar(); return; }
+      aviso(r.mensaje, 'ok'); pedEmpezar(ref, r.datos);
+    }, function () {
+      mio.ocupado = false; aviso('Sin conexión. Vuelve a abrir «Planificar» para ver si quedó guardado.', 'error');
+      if (ped === mio && !$('pPlan').hidden) pedSalir();
     });
   }
   $('btnPlanificar').addEventListener('click', planAbrir);
